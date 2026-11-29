@@ -207,6 +207,7 @@ function applyPatch(doc, ops) {
 // ---------- platform (Vrishank Ventures) ----------
 export const fetchPlatform = () => api('/api/platform');
 export const onboardRemote = (input) => api('/api/platform/tenants', input);
+export const savePlanRemote = (p) => api('/api/platform/plans', { plan: p });
 export const updateTenantRemote = (id, patch) => api(`/api/platform/tenants/${encodeURIComponent(id)}`, patch, 'PATCH');
 export const createOrder = (demandIds) => api('/api/school/payments/order', { demandIds });
 export const confirmPayment = (orderId, paymentId, signature) => api('/api/school/payments/confirm', { orderId, paymentId, signature });

@@ -62,9 +62,10 @@ function roles() {
     return `${pageHead('Roles & access', 'Roles are bundles of permissions (module × action) with a scope. Sensitive fields are masked unless a role is granted access.', `<button class="btn" data-act="newRole">${icon('plus', 16)} Custom role</button>`)}
   <div class="grid g-main" style="grid-template-columns:minmax(0,.8fr) minmax(0,2fr)">
     ${card(`${icon('users', 18)} Role catalogue`, `<div class="list">${S.roles.map(x => `<a class="notif ${x.id === rid ? 'unread' : ''}" href="#" data-act="ui" data-k="role" data-v="${x.id}"><span class="item-ic">${icon('user', 18)}</span><div class="grow"><div class="t">${esc(x.name)}</div><div class="s">${esc(x.portal)} · ${STAFF_PORTALS[x.portal] ? (holdersOfRole(x.id).length ? esc(holdersOfRole(x.id).map(h => h.name).join(', ')) : '<span class="warn-t">no one assigned</span>') : `${x.users} user(s)`}</div></div>${x.system ? chip('System') : chip('Custom', 'accent')}</a>`).join('')}</div>`)}
-    <div class="stack-lg">${STAFF_PORTALS[r.portal] ? card(`${icon('user', 18)} Who holds ${esc(r.name)}`, `<div class="list">${holdersOfRole(r.id).map(h => `<div class="item">${avatar(h.name, 28)}<div class="grow"><div class="t small">${esc(h.name)}</div><div class="s">${esc(h.desig)}</div></div><a class="btn sm" href="#/" data-act="login" data-p="${STAFF_PORTALS[r.portal]}" data-u="${h.id}">Sign in as</a></div>`).join('') || '<p class="small muted" style="margin:0 0 12px">No one holds this role yet, so it can’t be signed in to.</p>'}</div>
+    <div class="stack-lg">${STAFF_PORTALS[r.portal] ? card(`${icon('user', 18)} Who holds ${esc(r.name)}`, `<div class="list">${holdersOfRole(r.id).map(h => `<div class="item">${avatar(h.name, 28)}<div class="grow"><div class="t small">${esc(h.name)}</div><div class="s">${esc(h.desig)}</div></div><a class="btn sm" href="#/" data-act="login" data-p="${STAFF_PORTALS[r.portal]}" data-u="${h.id}">Sign in as</a><button class="btn sm ghost" data-act="unassignRole" data-id="${h.id}" aria-label="Remove ${esc(h.name)} from ${esc(r.name)}">${icon('x', 14)} Remove</button></div>`).join('') || '<p class="small muted" style="margin:0 0 12px">No one holds this role yet, so it can’t be signed in to.</p>'}</div>
       <form class="row wrap" data-form="assignRole" style="margin-top:12px"><input type="hidden" name="role" value="${r.id}"><select class="input sm grow" name="staff" style="min-width:200px" aria-label="Staff member">${S.staff.filter(x => x.role !== r.id).map(x => `<option value="${x.id}">${esc(x.name)} · ${esc(S.roles.find(y => y.id === x.role)?.name ?? x.desig)}</option>`).join('')}</select><button class="btn sm primary">${icon('plus', 14)} Assign</button></form>
-      <p class="tiny faint" style="margin:8px 0 0">Each staff member holds one role; assigning moves them from their current role.</p>`) : ''}
+      <p class="tiny faint" style="margin:8px 0 0">Each staff member holds one role; assigning moves them from their current role. Remove takes the role away, so they can’t sign in to this portal.</p>
+      ${!r.system ? `<button class="btn sm ghost" style="margin-top:10px" data-act="deleteRole" data-id="${r.id}" ${holdersOfRole(r.id).length ? 'disabled title="Remove the holders first"' : ''}>${icon('x', 14)} Delete this role</button>` : ''}`) : ''}
     ${card(`${icon('lock', 18)} ${esc(r.name)} — permissions`, `<div class="table-wrap"><table class="table perm-grid"><thead><tr><th>Module</th>${ACTIONS.map(a => `<th>${a}</th>`).join('')}</tr></thead><tbody>
       ${Object.entries(S.modules).map(([k, m]) => `<tr><td>${esc(m.label)}</td>${ACTIONS.map(a => `<td><input type="checkbox" class="check" ${(r.perms[k] || []).includes(a) ? 'checked' : ''} data-change="perm" data-r="${r.id}" data-m="${k}" data-a="${a}" aria-label="${esc(r.name)} ${k} ${a}"></td>`).join('')}</tr>`).join('')}
     </tbody></table></div><p class="tiny faint" style="margin:12px 0 0">Scope: ${r.portal === 'Teacher' ? 'own sections' : r.portal === 'Parent' ? 'own children' : r.portal === 'Student' ? 'self' : 'campus'} · changes apply on the user's next request.</p>`)}
@@ -479,6 +480,14 @@ const portal = {
       <div class="modal-foot"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary">Create role</button></div></form>`),
         assignRole: (fd) => { const ev = A.assignRole(fd.staff, fd.role); if (ev)
             toastEvent(ev); },
+        unassignRole: async (d) => { const st = S.staff.find(x => x.id === d.id); if (!st || !await ask(`Remove ${st.name} from this role?`, 'They lose access to the portal for this role. Any approvals waiting on them go to the role’s other holders.', { ok: 'Remove', danger: true }))
+            return; const r = A.unassignRole(d.id || ''); if (r.error)
+            return toast(esc(r.error), 'bad'); if (r.ev)
+            toastEvent(r.ev); },
+        deleteRole: async (d) => { if (!await ask('Delete this role?', 'It is removed from the catalogue.', { ok: 'Delete', danger: true }))
+            return; const r = A.deleteRole(d.id || ''); if (r.error)
+            return toast(esc(r.error), 'bad'); ui.role = undefined; if (r.ev)
+            toastEvent(r.ev); },
         createRole: fd => { const r = A.createRole(String(fd.name || ''), String(fd.portal || 'School')); if (!r)
             return toast('A role with that name already exists.', 'bad'); ui.role = r.id; closeModal(); toastEvent(r.ev, `Role “${fd.name}” created`); },
         evType: (d, el) => { ui.evType = el.value; ui.evTab = 'events'; rerender(); },

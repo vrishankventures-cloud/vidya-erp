@@ -1,4 +1,4 @@
-import { S, A, SCHOOL, AY, uid, emit, notify, commit, todayISO, actorName, must, me, staff, student, studentsOf, classOfSection, onSchoolLoad, teacherFor, subjectsFor, addDays, dfmt, roleHolders, enrolledSections, approvals, SECTIONS } from './store.js';
+import { S, A, SCHOOL, AY, uid, emit, notify, commit, todayISO, actorName, must, me, staff, student, studentsOf, classOfSection, onSchoolLoad, teacherFor, subjectsFor, addDays, dfmt, roleHolders, enrolledSections, approvals, SECTIONS, delegatesOf } from './store.js';
 import { onJobs } from './attn.js';
 import { stageForSection, BP } from './packs.js';
 import { boardById } from './boards.js';
@@ -117,7 +117,7 @@ approvals.finals.studentLeave = (ref, ok) => {
     return r;
 };
 const isTeacherOf = (sec, sub) => teacherFor(sec, sub) === me() || S.subs.some(x => x.to === me() && x.sec === sec && x.subject === sub && x.date === todayISO());
-const reviewersOf = (teacher) => { const t = staff(teacher); const hod = S.staff.filter(x => x.hodOf && x.hodOf === t?.dept && x.id !== teacher).map(x => x.id); return hod.length ? hod : roleHolders('coordinator'); };
+const reviewersOf = (teacher) => { const t = staff(teacher); const hod = S.staff.filter(x => !x.left && x.hodOf && x.hodOf === t?.dept && x.id !== teacher).map(x => x.id); return (hod.length ? [...new Set([...hod, ...delegatesOf(hod)])] : roleHolders('coordinator')).filter(id => id !== teacher); };
 export const planReviewers = reviewersOf;
 export const LP = {
     // ---------- syllabus ----------

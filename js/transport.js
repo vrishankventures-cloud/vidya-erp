@@ -1,4 +1,4 @@
-import { S, uid, emit, notify, commit, todayISO, nowHM, actorName, must, student, onSchoolLoad, roleHolders, addDays, dfmt, rupee, classTeacherOf } from './store.js';
+import { S, uid, emit, notify, commit, todayISO, nowHM, actorName, must, student, onSchoolLoad, addDays, dfmt, rupee, classTeacherOf, routeTo } from './store.js';
 import { onJobs } from './attn.js';
 import { postPurchase } from './finance.js';
 // sample map points for the seeded routes (approximate Bengaluru locations)
@@ -53,7 +53,7 @@ export const vehicleOf = (r) => S.vehicles?.find(v => v.id === r.vehicleId);
 const tripOf = (date, routeId, trip) => (((S.boarding[date] ||= {})[routeId] ||= {})[trip] ||= { marks: {} });
 export const tripLog = (date, routeId, trip) => S.boarding?.[date]?.[routeId]?.[trip];
 const attendantOf = (r) => S.crew?.find(c => c.id === r.attendantId)?.staffId;
-const managers = () => { const m = roleHolders('transport'); return m.length ? m : ['stf_principal']; };
+const managers = () => routeTo('transport');
 /** Fare for one instalment from a stop: the route's fare for the stop, else the fee structure's transport head. */
 export const fareFor = (r, stop) => r.fares?.[stop] ?? S.fees?.heads.find(h => h.appliesTo === 'transport' && h.active)?.flat ?? 0;
 /** Distance in metres between two points. */

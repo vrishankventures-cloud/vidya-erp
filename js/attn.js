@@ -1,6 +1,6 @@
-import { coverToConfirm, isWorkingDay, canApproveRegister, S, uid, emit, notify, commit, todayISO, nowHM, dfmt, actorName, me, staff, student, roleHolders, proposeSubs, addDays, onSchoolLoad, classTeacherOf } from './store.js';
-const hr = () => { const h = roleHolders('hr'); return h.length ? h : ['stf_principal']; };
-const approvers = () => { const c = roleHolders('coordinator'); return c.length ? c : ['stf_principal']; };
+import { coverToConfirm, isWorkingDay, canApproveRegister, S, uid, emit, notify, commit, todayISO, nowHM, dfmt, actorName, me, staff, student, proposeSubs, addDays, onSchoolLoad, classTeacherOf, routeTo } from './store.js';
+const hr = () => routeTo('hr');
+const approvers = () => routeTo('coordinator');
 /** Other modules' daily jobs (e.g. fee reminders); each returns a line per thing it did. */
 const extraJobs = [];
 export const onJobs = (fn) => { extraJobs.push(fn); };

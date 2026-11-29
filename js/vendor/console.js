@@ -1,8 +1,8 @@
-import { P, VENDOR, ALL_MODULES, MODULE_LABEL, plan, onboard, setStatus, updateTenant, monthlyRevenue, isProvisioned, setActive, resetPlatform } from '../platform.js';
+import { P, VENDOR, ALL_MODULES, MODULE_LABEL, SCHOOL_TYPES, schoolTypeName, rateFor, savePlan, planProblems, plan, onboard, setStatus, updateTenant, monthlyRevenue, isProvisioned, setActive, resetPlatform } from '../platform.js';
 import { load, AY } from '../store.js';
 import { ui, icon, esc, inr, inrK, fdateY, chip, kpi, card, pageHead, empty, toast, rerender, openModal, closeModal, modalHead, bars, fdt } from '../ui.js';
 import { schoolMark, schoolLockup } from '../brand.js';
-import { server, fetchPlatform, onboardRemote, updateTenantRemote, errMsg } from '../api.js';
+import { server, fetchPlatform, onboardRemote, updateTenantRemote, savePlanRemote, errMsg } from '../api.js';
 import { setPlatformState } from '../platform.js';
 /** Server mode: reload the registry after a change. */
 async function refreshRegistry() { setPlatformState(await fetchPlatform()); }
@@ -86,8 +86,11 @@ function onboardView() {
         </div></section>
       <section class="step"><div><h3>4. Subscription</h3><p>Billed per licensed student seat per year.</p></div>
         <div class="stack">
-          <div class="plan-opts">${P.plans.map((p, i) => `<label class="plan-opt"><input type="radio" name="plan" value="${p.id}" ${i === 1 ? 'checked' : ''} data-change="obPlan"><b>${esc(p.name)}</b><span>${inr(p.pricePerSeat)} / seat / year</span><span>${esc(p.desc)}</span></label>`).join('')}</div>
-          <div class="form-grid"><label class="field">Licensed seats<input class="input" type="number" name="seats" min="1" max="50000" value="500" required></label>
+          <div class="plan-opts">${P.plans.filter(p => p.active !== false).map((p, i) => `<label class="plan-opt"><input type="radio" name="plan" value="${p.id}" ${i === 1 ? 'checked' : ''} data-change="obPlan"><b>${esc(p.name)}</b><span>${priceRange(p)} / seat / year</span><span>${esc(p.desc)}</span></label>`).join('')}</div>
+          <div class="form-grid"><label class="field">School type<select class="input" name="schoolType" data-change="obPrice" required>${SCHOOL_TYPES.map(x => `<option value="${x.id}" ${x.id === 'k10' ? 'selected' : ''}>${esc(x.name)} · ${esc(x.note)}</option>`).join('')}</select></label>
+            <label class="field">Negotiated price (optional)<input class="input" type="number" name="priceOverride" min="0" placeholder="₹ per seat per year" data-input="obPrice"></label></div>
+          <p class="small" id="obPricePreview" style="margin:0">${pricePreview(P.plans[1]?.id ?? P.plans[0].id, 'k10', 500)}</p>
+          <div class="form-grid"><label class="field">Licensed seats<input class="input" type="number" name="seats" min="1" max="50000" value="500" required data-input="obPrice"></label>
             <label class="field">Start<select class="input" name="start"><option value="trial">30-day free trial</option><option value="active">Active subscription</option></select></label></div>
           <div class="field">Modules<div class="check-grid" id="obModules">${moduleChecks(plan('growth').modules)}</div></div>
           <label class="field">Starting data<select class="input" name="sample"><option value="yes">Sample data — classes, staff and students to explore</option><option value="no">Empty school — import your own students and staff</option></select></label>
@@ -99,19 +102,88 @@ function onboardView() {
 const moduleChecks = (on) => ALL_MODULES.map(m => `<label class="check-row"><input type="checkbox" class="check" name="modules" value="${m}" ${on.includes(m) ? 'checked' : ''}> ${esc(MODULE_LABEL[m])}</label>`).join('');
 // ---------- plans & audit ----------
 function plans() {
-    return `${pageHead('Plans & billing', 'Per-seat annual pricing. Monthly revenue counts active schools only.')}
+    return `${pageHead('Plans & billing', 'Per-seat annual pricing by school type. Monthly revenue counts active schools only, at the minimum seats where higher.', `<button class="btn primary" data-act="vPlanEdit">${icon('plus', 16)} New plan</button>`)}
   <div class="grid g3">${P.plans.map(p => {
         const ts = P.tenants.filter(t => t.plan === p.id);
-        return `<section class="card stack"><div class="row between"><b>${esc(p.name)}</b>${chip(`${ts.length} school(s)`)}</div>
-    <div><span style="font-size:24px;line-height:32px;font-weight:600">${inr(p.pricePerSeat)}</span> <span class="muted small">/ seat / year</span></div><p class="muted small" style="margin:0">${esc(p.desc)}</p>
-    <div class="row wrap">${p.modules.map(m => chip(MODULE_LABEL[m])).join('')}</div></section>`;
+        return `<section class="card stack"><div class="row between"><b>${esc(p.name)}</b><div class="row">${p.active === false ? chip('Hidden', 'warn') : ''}${chip(`${ts.length} school(s)`)}</div></div>
+    <div><span style="font-size:24px;line-height:32px;font-weight:600">${priceRange(p)}</span> <span class="muted small">/ seat / year</span></div><p class="muted small" style="margin:0">${esc(p.desc)}</p>
+    <div class="table-wrap"><table class="table"><tbody>${SCHOOL_TYPES.map(x => `<tr><td class="small">${esc(x.name)}</td><td class="num small">${inr(rateFor({ plan: p.id, schoolType: x.id }, p))}${p.prices?.[x.id] == null ? ' <span class="tiny faint">default</span>' : ''}</td></tr>`).join('')}</tbody></table></div>
+    <div class="tiny faint">${p.setupFee ? `Setup ${inr(p.setupFee)}` : 'No setup fee'}${p.minSeats ? ` · billed for at least ${p.minSeats} seats` : ''}</div>
+    <div class="row wrap">${p.modules.map(m => chip(MODULE_LABEL[m])).join('')}</div>
+    <button class="btn sm" data-act="vPlanEdit" data-id="${p.id}">${icon('pen', 14)} Edit plan and prices</button></section>`;
     }).join('')}</div>
-  ${card(`${icon('file', 16)} Monthly invoices`, `<div class="table-wrap"><table class="table"><thead><tr><th>School</th><th>Plan</th><th class="num">Seats</th><th class="num">Rate</th><th class="num">This month</th><th>Status</th></tr></thead><tbody>${P.tenants.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(plan(t.plan).name)}</td><td class="num">${t.seats.toLocaleString('en-IN')}</td><td class="num">${inr(plan(t.plan).pricePerSeat)}</td><td class="num"><b>${monthlyRevenue(t) ? inr(monthlyRevenue(t)) : '—'}</b></td><td>${t.status === 'trial' ? chip('Trial — no charge', 'info') : t.status === 'suspended' ? chip('Overdue', 'bad') : chip('Invoiced', 'ok')}</td></tr>`).join('')}</tbody></table></div>`)}`;
+  ${card(`${icon('file', 16)} Monthly invoices`, `<div class="table-wrap"><table class="table"><thead><tr><th>School</th><th>Plan</th><th class="num">Seats</th><th class="num">Rate</th><th class="num">This month</th><th>Status</th></tr></thead><tbody>${P.tenants.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(plan(t.plan).name)}</td><td class="num">${t.seats.toLocaleString('en-IN')}</td><td class="num">${inr(rateFor(t))}<div class="tiny faint">${esc(schoolTypeName(t.schoolType))}${t.priceOverride ? ' · negotiated' : ''}</div></td><td class="num"><b>${monthlyRevenue(t) ? inr(monthlyRevenue(t)) : '—'}</b></td><td>${t.status === 'trial' ? chip('Trial — no charge', 'info') : t.status === 'suspended' ? chip('Overdue', 'bad') : chip('Invoiced', 'ok')}</td></tr>`).join('')}</tbody></table></div>`)}`;
 }
 function audit() {
     return `${pageHead('Platform audit', 'Every onboarding, status and subscription change made from this console.', `${server.on ? '' : `<button class="btn ghost sm" data-act="vResetPlatform">${icon('refresh', 14)} Reset platform demo</button>`}`)}
   ${card('', P.audit.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Detail</th></tr></thead><tbody>${P.audit.map(a => `<tr><td class="tiny mono">${fdt(a.at)}</td><td>${esc(a.actor)}</td><td><code>${esc(a.action)}</code></td><td class="small">${esc(a.detail)}</td></tr>`).join('')}</tbody></table></div>` : empty('No changes yet'))}`;
 }
+// ---------- plan editing ----------
+const priceRange = (p) => { const v = SCHOOL_TYPES.map(x => rateFor({ plan: p.id, schoolType: x.id }, p)); const lo = Math.min(...v), hi = Math.max(...v); return lo === hi ? inr(lo) : `${inr(lo)}–${inr(hi)}`; };
+function pricePreview(planId, type, seats, override) {
+    const p = plan(planId);
+    const rate = override && override > 0 ? override : rateFor({ plan: planId, schoolType: type }, p);
+    const billed = Math.max(seats, p.minSeats ?? 0);
+    return `<b>${inr(rate)}</b> per seat per year (${esc(schoolTypeName(type))} on ${esc(p.name)}${override ? ', negotiated' : ''}) · about <b>${inr(Math.round(billed * rate / 12))}</b> a month for ${billed.toLocaleString('en-IN')} seats${billed > seats ? ' (plan minimum)' : ''}${p.setupFee ? ` · setup ${inr(p.setupFee)}` : ''}`;
+}
+function refreshPrice(f) {
+    if (!f)
+        return;
+    const fd = new FormData(f);
+    const el = document.getElementById('obPricePreview');
+    if (el)
+        el.innerHTML = pricePreview(String(fd.get('plan') || P.plans[0].id), String(fd.get('schoolType') || 'k10'), Number(fd.get('seats')) || 0, Number(fd.get('priceOverride')) || undefined);
+}
+function planModal(p) {
+    openModal(`${modalHead(p ? `Edit ${esc(p.name)}` : 'New plan', 'Prices are rupees per seat per year. Leave a school type blank to use the default price.')}
+  <form class="stack" data-form="vPlanSave"><input type="hidden" name="was" value="${p?.id ?? ''}">
+    <div class="form-grid"><label class="field">Plan id<input class="input" name="id" value="${esc(p?.id ?? '')}" ${p ? 'readonly' : ''} required pattern="[a-z0-9-]{2,40}" placeholder="e.g. growth-plus"></label>
+      <label class="field">Name<input class="input" name="name" value="${esc(p?.name ?? '')}" required></label>
+      <label class="field full">Description<input class="input" name="desc" value="${esc(p?.desc ?? '')}"></label>
+      <label class="field">Default price<input class="input" type="number" min="0" name="pricePerSeat" value="${p?.pricePerSeat ?? 1000}" required></label>
+      <label class="field">One-time setup fee<input class="input" type="number" min="0" name="setupFee" value="${p?.setupFee ?? 0}"></label>
+      <label class="field">Minimum billed seats<input class="input" type="number" min="0" name="minSeats" value="${p?.minSeats ?? 0}"></label>
+      <label class="field">Shown at onboarding<select class="input" name="active"><option value="1" ${p?.active !== false ? 'selected' : ''}>Yes</option><option value="0" ${p?.active === false ? 'selected' : ''}>No, hide it</option></select></label></div>
+    <h3 class="section-title">Price by school type</h3>
+    <div class="form-grid">${SCHOOL_TYPES.map(x => `<label class="field">${esc(x.name)} <span class="tiny faint">${esc(x.note)}</span><input class="input" type="number" min="0" name="price:${x.id}" value="${p?.prices?.[x.id] ?? ''}" placeholder="Default"></label>`).join('')}</div>
+    <h3 class="section-title">Modules</h3>
+    <div class="row wrap">${ALL_MODULES.map(m => `<label class="check-row small"><input type="checkbox" class="check" name="modules" value="${m}" ${!p || p.modules.includes(m) ? 'checked' : ''}> ${esc(MODULE_LABEL[m])}</label>`).join('')}</div>
+    ${p ? `<p class="tiny faint" style="margin:0">${P.tenants.filter(t => t.plan === p.id).length} school(s) on this plan. New prices apply from the next invoice; negotiated prices stay as agreed.</p>` : ''}
+    <div class="modal-foot"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn primary">Save plan</button></div></form>`, 'wide');
+}
+const planActions = {
+    vPlanEdit: (d) => planModal(d.id ? P.plans.find(p => p.id === d.id) : undefined),
+    vPlanSave: async (fd) => {
+        const s = (k) => String(fd[k] ?? '').trim();
+        const mods = Array.isArray(fd.modules) ? fd.modules : fd.modules ? [String(fd.modules)] : [];
+        const prices = {};
+        SCHOOL_TYPES.forEach(x => { const v = s(`price:${x.id}`); if (v)
+            prices[x.id] = Number(v); });
+        const p = { id: s('id').toLowerCase(), name: s('name'), desc: s('desc'), pricePerSeat: Number(s('pricePerSeat')), setupFee: Number(s('setupFee')) || 0, minSeats: Number(s('minSeats')) || 0, active: s('active') !== '0', prices, modules: mods };
+        if (!s('was') && P.plans.some(x => x.id === p.id))
+            return toast('A plan with this id already exists.', 'bad');
+        const probs = planProblems(p);
+        if (probs.length)
+            return toast(esc(probs.slice(0, 2).join(' ')), 'bad');
+        if (server.on) {
+            try {
+                await savePlanRemote(p);
+                await refreshRegistry();
+            }
+            catch (e) {
+                return toast(esc(errMsg(e)), 'bad');
+            }
+        }
+        else {
+            const r = savePlan(p);
+            if (r.length)
+                return toast(esc(r[0]), 'bad');
+        }
+        closeModal();
+        toast(`${esc(p.name)} saved`);
+        rerender();
+    },
+};
 // ---------- helpers ----------
 function readLogo(file) {
     return new Promise((resolve, reject) => {
@@ -160,7 +232,9 @@ function editModal(t) {
       <label class="field">State / UT<select class="input" name="state" required data-change="obState"><option value="">Choose…</option>${STATES_UTS.map(x => `<option ${x === t.state ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="field">City<input class="input" name="city" value="${esc(t.city)}" required></label>
       <label class="field full">Board<select class="input" name="board">${boardOptions(t.board, t.state)}</select></label>
-      <label class="field">Plan<select class="input" name="plan">${P.plans.map(p => `<option value="${p.id}" ${p.id === t.plan ? 'selected' : ''}>${esc(p.name)} · ${inr(p.pricePerSeat)}/seat</option>`).join('')}</select></label>
+      <label class="field">School type<select class="input" name="schoolType">${SCHOOL_TYPES.map(x => `<option value="${x.id}" ${x.id === t.schoolType ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <label class="field">Negotiated price<input class="input" type="number" min="0" name="priceOverride" value="${t.priceOverride ?? ''}" placeholder="Plan price"></label>
+      <label class="field">Plan<select class="input" name="plan">${P.plans.map(p => `<option value="${p.id}" ${p.id === t.plan ? 'selected' : ''}>${esc(p.name)} · ${inr(rateFor({ plan: p.id, schoolType: t.schoolType }, p))}/seat</option>`).join('')}</select></label>
       <label class="field">Licensed seats<input class="input" type="number" name="seats" min="1" value="${t.seats}"></label>
     </div>
     <div class="field">Status<div class="row wrap">${['active', 'trial', 'suspended'].map(s => `<button type="button" class="btn sm ${s === t.status ? 'primary' : ''}" data-act="vStatus" data-id="${t.tenantId}" data-s="${s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div></div>
@@ -213,13 +287,13 @@ export const consoleActions = {
             return;
         const planChanged = fd.plan !== t.plan;
         if (server.on) {
-            if (await remoteUpdate(t.tenantId, { name: fd.name.trim(), short: fd.short.trim(), board: fd.board, city: fd.city.trim(), state: fd.state.trim(), plan: fd.plan, seats: Math.max(1, Number(fd.seats) || t.seats), logo: ui.edLogo ?? t.logo })) {
+            if (await remoteUpdate(t.tenantId, { name: fd.name.trim(), short: fd.short.trim(), board: fd.board, city: fd.city.trim(), state: fd.state.trim(), plan: fd.plan, seats: Math.max(1, Number(fd.seats) || t.seats), logo: ui.edLogo ?? t.logo, schoolType: fd.schoolType, priceOverride: Number(fd.priceOverride) > 0 ? Number(fd.priceOverride) : 0 })) {
                 closeModal();
                 toast(`${esc(fd.name)} updated`);
             }
             return;
         }
-        updateTenant(t.tenantId, { name: fd.name.trim(), short: fd.short.trim(), board: fd.board, city: fd.city.trim(), state: fd.state.trim(), plan: fd.plan, seats: Math.max(1, Number(fd.seats) || t.seats), logo: ui.edLogo ?? t.logo, ...(planChanged ? { modules: plan(fd.plan).modules } : {}) });
+        updateTenant(t.tenantId, { name: fd.name.trim(), short: fd.short.trim(), board: fd.board, city: fd.city.trim(), state: fd.state.trim(), plan: fd.plan, seats: Math.max(1, Number(fd.seats) || t.seats), logo: ui.edLogo ?? t.logo, schoolType: fd.schoolType, priceOverride: Number(fd.priceOverride) > 0 ? Number(fd.priceOverride) : undefined, ...(planChanged ? { modules: plan(fd.plan).modules } : {}) });
         closeModal();
         toast(`${esc(fd.name)} updated`);
     },
@@ -240,7 +314,9 @@ export const consoleActions = {
     },
     obClearLogo: () => { ui.obLogo = ''; refreshPreview(); rerenderKeepForm(); },
     obPlan: (_d, el) => { const box = document.getElementById('obModules'); if (box)
-        box.innerHTML = moduleChecks(plan(el.value).modules); },
+        box.innerHTML = moduleChecks(plan(el.value).modules); refreshPrice(el.form); },
+    obPrice: (_d, el) => refreshPrice(el.form),
+    ...planActions,
     onboard: async (fd) => {
         const s = (k) => String(fd[k] ?? '');
         if (P.tenants.some(t => t.name.toLowerCase() === s('name').trim().toLowerCase()))
@@ -248,7 +324,7 @@ export const consoleActions = {
         const input = {
             name: s('name'), short: s('short'), city: s('city'), state: s('state'), board: s('board'), org: s('org'), affiliation: s('affiliation'), udise: s('udise'),
             logo: ui.obLogo || '', plan: s('plan') || 'growth', seats: Number(s('seats')) || 1, trial: s('start') === 'trial',
-            adminName: s('adminName'), adminEmail: s('adminEmail'), adminPhone: s('adminPhone'), modules: asList(fd.modules), sample: s('sample') !== 'no',
+            adminName: s('adminName'), adminEmail: s('adminEmail'), adminPhone: s('adminPhone'), modules: asList(fd.modules), sample: s('sample') !== 'no', schoolType: s('schoolType'), priceOverride: Number(s('priceOverride')) || undefined,
         };
         let t;
         let creds = null;

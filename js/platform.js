@@ -50,7 +50,7 @@ export function activeTenant() {
     return tenant(P.active || '') || P.tenants.find(t => t.status !== 'suspended') || P.tenants[0];
 }
 export function setActive(id) { P.active = id; save(); }
-export const monthlyRevenue = (t) => t.status === 'active' ? Math.round(t.seats * plan(t.plan).pricePerSeat / 12) : 0;
+export const monthlyRevenue = (t) => t.status === 'active' ? Math.round(Math.max(t.seats, plan(t.plan).minSeats ?? 0) * rateFor(t) / 12) : 0;
 export const isProvisioned = (id) => localStorage.getItem(tenantKey(id)) != null;
 function audit(action, detail) {
     P.audit.unshift({ id: 'pa' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: Date.now(), actor: 'Platform Admin', action, detail });
@@ -74,6 +74,7 @@ export function onboard(i) {
         tenantId: id, name: i.name.trim(), short: (i.short || i.name).trim(), city: i.city.trim(), state: i.state.trim(), board: i.board, org: i.org.trim() || `${i.name.trim()} Trust`,
         affiliation: i.affiliation.trim(), udise: i.udise.trim(), logo: i.logo, code: codeFrom(i.name),
         plan: i.plan, status: i.trial ? 'trial' : 'active', seats: Math.max(1, i.seats), createdAt: Date.now(), trialEnds: i.trial ? addDays(todayISO(), 30) : undefined,
+        schoolType: SCHOOL_TYPES.some(x => x.id === i.schoolType) ? i.schoolType : undefined, priceOverride: i.priceOverride && i.priceOverride > 0 ? Math.round(i.priceOverride) : undefined,
         admin: { name: i.adminName.trim(), email: i.adminEmail.trim(), phone: i.adminPhone.trim() }, modules: i.modules.length ? i.modules : plan(i.plan).modules,
     };
     P.tenants.push(t);
@@ -115,11 +116,59 @@ export function updateTenant(id, patch) {
     save();
 }
 export function resetPlatform() { localStorage.removeItem(PKEY); P = seedPlatform(); save(); }
+/** School types offered at onboarding; each plan can price them differently. */
+export const SCHOOL_TYPES = [
+    { id: 'preschool', name: 'Pre-school', note: 'Pre-Nursery to UKG' },
+    { id: 'primary', name: 'Primary', note: 'Up to Class 5' },
+    { id: 'k8', name: 'Up to Class 8', note: 'Elementary' },
+    { id: 'k10', name: 'Up to Class 10', note: 'Secondary' },
+    { id: 'k12', name: 'Up to Class 12', note: 'Senior secondary' },
+    { id: 'residential', name: 'Residential', note: 'Boarding school, any classes' },
+];
+export const schoolTypeName = (id) => SCHOOL_TYPES.find(t => t.id === id)?.name ?? 'Not set';
+/** Price per seat per year for a school: negotiated price, else the plan's price for its type, else the plan default. */
+export const rateFor = (t, pl) => { const p = pl ?? plan(t.plan); return t.priceOverride ?? (t.schoolType ? p.prices?.[t.schoolType] : undefined) ?? p.pricePerSeat; };
+/** Checks a plan before it is saved. */
+export function planProblems(p) {
+    const out = [];
+    if (!/^[a-z0-9-]{2,40}$/.test(p.id))
+        out.push('Plan id: 2–40 lower-case letters, digits or dashes.');
+    if (!p.name?.trim())
+        out.push('Give the plan a name.');
+    if (!(p.pricePerSeat >= 0 && p.pricePerSeat <= 100000))
+        out.push('Default price must be ₹0–₹1,00,000 per seat.');
+    for (const [k, v] of Object.entries(p.prices ?? {})) {
+        if (!SCHOOL_TYPES.some(t => t.id === k))
+            out.push(`Unknown school type “${k}”.`);
+        if (!(v >= 0 && v <= 100000))
+            out.push(`${schoolTypeName(k)}: price must be ₹0–₹1,00,000.`);
+    }
+    if ((p.setupFee ?? 0) < 0 || (p.minSeats ?? 0) < 0)
+        out.push('Setup fee and minimum seats can’t be negative.');
+    if (!p.modules?.length || p.modules.some(m => !ALL_MODULES.includes(m)))
+        out.push('Choose the modules in the plan.');
+    return out;
+}
+/** Demo: platform admin creates or edits a plan. */
+export function savePlan(p) {
+    const probs = planProblems(p);
+    if (probs.length)
+        return probs;
+    const prev = P.plans.find(x => x.id === p.id);
+    const clean = { ...p, name: p.name.trim(), desc: p.desc.trim(), prices: Object.fromEntries(Object.entries(p.prices ?? {}).filter(([, v]) => v > 0)), active: p.active !== false };
+    if (prev)
+        Object.assign(prev, clean);
+    else
+        P.plans.push(clean);
+    audit(prev ? 'PlanUpdated' : 'PlanCreated', `${clean.name}: default ₹${clean.pricePerSeat}/seat${Object.keys(clean.prices).length ? ` · ${Object.entries(clean.prices).map(([k, v]) => `${schoolTypeName(k)} ₹${v}`).join(', ')}` : ''}${clean.setupFee ? ` · setup ₹${clean.setupFee}` : ''}`);
+    save();
+    return [];
+}
 export function seedPlatform() {
     const plans = [
-        { id: 'starter', name: 'Starter', pricePerSeat: 600, desc: 'Attendance, academics, fees and communication for single-campus schools.', modules: ['attendance', 'academics', 'fees', 'communication'] },
-        { id: 'growth', name: 'Growth', pricePerSeat: 1100, desc: 'Adds exams, homework, admissions, HRMS & payroll, transport, library and PTM.', modules: ALL_MODULES },
-        { id: 'enterprise', name: 'Enterprise', pricePerSeat: 1600, desc: 'Everything in Growth plus multi-campus groups, SSO and priority support.', modules: ALL_MODULES },
+        { id: 'starter', name: 'Starter', pricePerSeat: 600, desc: 'Attendance, academics, fees and communication for single-campus schools.', modules: ['attendance', 'academics', 'fees', 'communication'], prices: { preschool: 450, primary: 550, k12: 700 }, setupFee: 15000, minSeats: 100 },
+        { id: 'growth', name: 'Growth', pricePerSeat: 1100, desc: 'Adds exams, homework, admissions, HRMS & payroll, transport, library and PTM.', modules: ALL_MODULES, prices: { preschool: 800, primary: 950, k12: 1250, residential: 1450 }, setupFee: 35000, minSeats: 200 },
+        { id: 'enterprise', name: 'Enterprise', pricePerSeat: 1600, desc: 'Everything in Growth plus multi-campus groups, SSO and priority support.', modules: ALL_MODULES, prices: { k12: 1750, residential: 1950 }, setupFee: 75000, minSeats: 500 },
     ];
     const day = 86400000;
     const base = (o) => ({
@@ -127,11 +176,11 @@ export function seedPlatform() {
         admin: { name: 'Anita Rao', email: `admin@${o.tenantId}.example`, phone: '98450 00000' }, modules: plans.find(p => p.id === o.plan).modules, ...o,
     });
     const tenants = [
-        base({ tenantId: 'greenwood', name: 'Greenwood Public School', short: 'Greenwood', city: 'Bengaluru', state: 'Karnataka', board: 'CBSE', plan: 'growth', status: 'active', seats: 1240, affiliation: '830XXX', udise: '29200XXXXXX', code: 'GPS', createdAt: Date.now() - 410 * day }),
-        base({ tenantId: 'lakeview', name: 'Lakeview International School', short: 'Lakeview', city: 'Mysuru', state: 'Karnataka', board: 'CISCE', plan: 'enterprise', status: 'active', seats: 2100, createdAt: Date.now() - 300 * day, admin: { name: 'Rohit Menon', email: 'admin@lakeview.example', phone: '98860 00000' } }),
-        base({ tenantId: 'sunrise', name: 'Sunrise Vidyalaya', short: 'Sunrise', city: 'Hubballi', state: 'Karnataka', board: 'KSEAB', plan: 'starter', status: 'active', seats: 860, createdAt: Date.now() - 150 * day, admin: { name: 'Shalini Patil', email: 'office@sunrise.example', phone: '94480 00000' } }),
-        base({ tenantId: 'ashoka', name: 'Ashoka Valley School', short: 'Ashoka Valley', city: 'Pune', state: 'Maharashtra', board: 'CBSE', plan: 'growth', status: 'trial', seats: 450, createdAt: Date.now() - 12 * day, trialEnds: addDays(todayISO(), 18), admin: { name: 'Vikram Deshpande', email: 'it@ashoka.example', phone: '98220 00000' } }),
-        base({ tenantId: 'riverside', name: 'Riverside Academy', short: 'Riverside', city: 'Mangaluru', state: 'Karnataka', board: 'CBSE', plan: 'starter', status: 'suspended', seats: 380, createdAt: Date.now() - 260 * day, admin: { name: 'Joseph Pinto', email: 'principal@riverside.example', phone: '99000 00000' } }),
+        base({ tenantId: 'greenwood', name: 'Greenwood Public School', short: 'Greenwood', city: 'Bengaluru', state: 'Karnataka', board: 'CBSE', plan: 'growth', status: 'active', seats: 1240, schoolType: 'k10', affiliation: '830XXX', udise: '29200XXXXXX', code: 'GPS', createdAt: Date.now() - 410 * day }),
+        base({ tenantId: 'lakeview', name: 'Lakeview International School', short: 'Lakeview', city: 'Mysuru', state: 'Karnataka', board: 'CISCE', plan: 'enterprise', status: 'active', seats: 2100, schoolType: 'k12', createdAt: Date.now() - 300 * day, admin: { name: 'Rohit Menon', email: 'admin@lakeview.example', phone: '98860 00000' } }),
+        base({ tenantId: 'sunrise', name: 'Sunrise Vidyalaya', short: 'Sunrise', city: 'Hubballi', state: 'Karnataka', board: 'KSEAB', plan: 'starter', status: 'active', seats: 860, schoolType: 'k10', createdAt: Date.now() - 150 * day, admin: { name: 'Shalini Patil', email: 'office@sunrise.example', phone: '94480 00000' } }),
+        base({ tenantId: 'ashoka', name: 'Ashoka Valley School', short: 'Ashoka Valley', city: 'Pune', state: 'Maharashtra', board: 'CBSE', plan: 'growth', status: 'trial', seats: 450, schoolType: 'k12', createdAt: Date.now() - 12 * day, trialEnds: addDays(todayISO(), 18), admin: { name: 'Vikram Deshpande', email: 'it@ashoka.example', phone: '98220 00000' } }),
+        base({ tenantId: 'riverside', name: 'Riverside Academy', short: 'Riverside', city: 'Mangaluru', state: 'Karnataka', board: 'CBSE', plan: 'starter', status: 'suspended', seats: 380, schoolType: 'k10', createdAt: Date.now() - 260 * day, admin: { name: 'Joseph Pinto', email: 'principal@riverside.example', phone: '99000 00000' } }),
     ];
     return {
         v: 1, tenants, plans, active: 'greenwood',

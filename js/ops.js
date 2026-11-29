@@ -1,4 +1,4 @@
-import { S, uid, emit, notify, commit, todayISO, addDays, studentsOf, sectionId, addSectionTo, syncSections, onSchoolLoad, SCHOOL, rupee, dfmt, duesOf, lateFee, STANDARD_CLASSES, actorName, must, nextAdmissionNo, classTeacherOf, approvals, } from './store.js';
+import { S, uid, emit, notify, commit, todayISO, addDays, studentsOf, sectionId, addSectionTo, syncSections, onSchoolLoad, SCHOOL, rupee, dfmt, duesOf, lateFee, STANDARD_CLASSES, actorName, must, nextAdmissionNo, classTeacherOf, approvals, principals, } from './store.js';
 import { raiseFeesFor } from './fees.js';
 import { postPurchase } from './finance.js';
 const QUARTERS = [['Q1', '2026-04-10'], ['Q2', '2026-07-10'], ['Q3', '2026-10-10'], ['Q4', '2027-01-10']];
@@ -270,7 +270,7 @@ export const B = {
         const fees = opts.fees ? raiseFeesFor(s, { isNew: true }).summary : 'No fees raised';
         const sibling = S.students.some(x => x.id !== s.id && x.parentId === s.parentId);
         const ct = classTeacherOf(s.sec);
-        notify(ct?.id ?? 'stf_principal', ct ? 'New student in your class' : `New student in ${s.sec} — no class teacher yet`, `${s.name} joins ${s.sec} as roll ${s.roll}`, 'users', ct ? 'teacher/class' : 'admin/classes');
+        notify(ct?.id ?? principals()[0], ct ? 'New student in your class' : `New student in ${s.sec} — no class teacher yet`, `${s.name} joins ${s.sec} as roll ${s.roll}`, 'users', ct ? 'teacher/class' : 'admin/classes');
         report.ev = emit('StudentEnrolled', `${s.name} · ${s.sec} · roll ${s.roll} · ${s.adm}`, [
             ...(report.createdSections.length ? [`New section ${report.createdSections[0]} created`] : []), sibling ? 'Linked to an existing family by guardian mobile' : 'New family record created', fees,
             'Added to the attendance register and mark sheets', ct ? `Class teacher ${ct.name} notified` : `No class teacher for ${s.sec} yet — assign one in Admin → Classes & sections`,
@@ -301,7 +301,7 @@ export const B = {
             return { error: 'This certificate is already requested.' };
         const c = { id: uid('cert'), no: '', kind, sid, purpose: purpose.trim() || '—', status: 'requested', requestedBy: actorName(), requestedAt: Date.now(), code: code() };
         S.certificates.unshift(c);
-        notify('stf_principal', 'Certificate request', `${CERT_LABEL[kind]} for ${s.name} (${s.sec}) — ${c.purpose}`, 'file', 'school/certificates');
+        principals().forEach(id => notify(id, 'Certificate request', `${CERT_LABEL[kind]} for ${s.name} (${s.sec}) — ${c.purpose}`, 'file', 'school/certificates'));
         const ev = emit('CertificateRequested', `${CERT_LABEL[kind]} · ${s.name}`, [kind === 'tc' ? 'Dues clearance check runs before issue (fees, library, hostel)' : 'Routed to the office for approval', 'Requester can track the status']);
         commit();
         return { ev };

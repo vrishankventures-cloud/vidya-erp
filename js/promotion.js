@@ -1,4 +1,4 @@
-import { S, AY, uid, emit, notify, commit, todayISO, actorName, must, student, studentsOf, classOfSection, onSchoolLoad, setYear, addSectionTo, markNum, examMax, SECTIONS, syncSections, subjectsOfStudent, studentAttPct, classTeacherOf, roleHolders, rupee, lateFee, PRE_SUBJECTS, SUBJECTS } from './store.js';
+import { S, AY, uid, emit, notify, commit, todayISO, actorName, must, student, studentsOf, classOfSection, onSchoolLoad, setYear, addSectionTo, markNum, examMax, SECTIONS, syncSections, subjectsOfStudent, studentAttPct, classTeacherOf, roleHolders, rupee, lateFee, PRE_SUBJECTS, SUBJECTS, principals } from './store.js';
 import { clearance, certHooks } from './ops.js';
 import { raiseFeesFor } from './fees.js';
 import { postRefund } from './finance.js';
@@ -153,7 +153,7 @@ export const PR = {
         const all = [...new Set(Object.keys(p.rows).map(id => student(id).sec))];
         const left = all.filter(x => !p.confirmed[x]);
         if (!left.length)
-            notify('stf_principal', 'Promotion ready', `All ${all.length} sections confirmed for ${p.to}`, 'award', 'school/promotion');
+            principals().forEach(id => notify(id, 'Promotion ready', `All ${all.length} sections confirmed for ${p.to}`, 'award', 'school/promotion'));
         const ev = emit('PromotionSectionConfirmed', `${sec}: ${list.length} student(s) confirmed`, [left.length ? `${left.length} section(s) still to confirm` : 'All sections confirmed; the principal can run the promotion']);
         commit();
         return { ev };
@@ -290,7 +290,7 @@ export const PR = {
         (c.clear ||= {})[dept] = { by: actorName(), at: Date.now() };
         const left = exitClearance(c.sid).filter(x => !c.clear?.[x.dept]);
         if (!left.length)
-            notify('stf_principal', 'TC ready to approve', `${student(c.sid).name}: every department has cleared`, 'file', 'school/certificates');
+            principals().forEach(id => notify(id, 'TC ready to approve', `${student(c.sid).name}: every department has cleared`, 'file', 'school/certificates'));
         const ev = emit('TcCleared', `${student(c.sid).name}: ${dept} cleared`, [left.length ? `Waiting for ${left.map(x => x.dept).join(', ')}` : 'All departments cleared; the principal can issue the TC']);
         commit();
         return { ev };

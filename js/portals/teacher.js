@@ -1,6 +1,6 @@
 import { holidayNotice, calendarView } from './acadui.js';
 import { myVisitors, admActions } from './admui.js';
-import { me, roleName, attendanceMin, fencesFor, takes } from '../store.js';
+import { me, roleName, attendanceMin, fencesFor, takes, otherRequests } from '../store.js';
 import { guarded, accessCard } from '../guard.js';
 import { B } from '../ops.js';
 import { HPC_DOMAINS } from '../types.js';
@@ -343,7 +343,7 @@ function simulate(kind) {
 }
 const portal = {
     id: 'teacher', label: 'Teacher', icon: 'users',
-    counts: () => ({ attendance: !ctSec() || S.att[todayISO()]?.[ctSec()]?.submitted ? 0 : 1, approvals: myQueue().length }),
+    counts: () => ({ attendance: !ctSec() || S.att[todayISO()]?.[ctSec()]?.submitted ? 0 : 1, approvals: myQueue().length + otherRequests().length }),
     nav: [
         { id: 'day', label: 'My day', short: 'Today', icon: 'home', view: day },
         { id: 'punch', label: 'My attendance', short: 'Punch', icon: 'pin', view: punch, module: 'attendance' },

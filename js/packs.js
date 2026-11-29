@@ -1,5 +1,5 @@
 import { BOARDS, boardById, SCHEMES } from './boards.js';
-import { S, AY, uid, emit, notify, commit, todayISO, actorName, must, student, studentsOf, classOfSection, onSchoolLoad, boardHooks, studentAttPct, subjectsOfStudent, subjectsFor, markNum, examMax, SECTIONS, roleHolders, addDays, dfmt, RUNTIME } from './store.js';
+import { S, AY, uid, emit, notify, commit, todayISO, actorName, must, student, studentsOf, classOfSection, onSchoolLoad, boardHooks, studentAttPct, subjectsOfStudent, subjectsFor, markNum, examMax, SECTIONS, addDays, dfmt, RUNTIME, routeTo } from './store.js';
 import { onJobs } from './attn.js';
 export const packKey = (p) => `${p.board}@${p.version}`;
 export const vnum = (v) => { const [a, b] = v.split('.').map(Number); return (a || 0) * 1000 + (b || 0); };
@@ -581,7 +581,7 @@ onJobs(() => {
     const out = [];
     complianceCalendar().filter(c => c.state === 'soon' && !S.seq[`due:${AY}:${c.id}`] && c.date <= addDays(today, 7)).forEach(c => {
         S.seq[`due:${AY}:${c.id}`] = 1;
-        const to = c.owner === 'principal' ? ['stf_principal'] : roleHolders(c.owner);
+        const to = routeTo(c.owner);
         [...new Set([...to, 'usr_admin'])].forEach(id => notify(id, `Due ${dfmt(c.date)}: ${c.title}`, `${c.board}${c.ready != null ? ` · file ${c.ready}% ready` : ''}${c.note ? ` · ${c.note}` : ''}`, 'calendar', 'admin/boards'));
         out.push(`Compliance reminder: ${c.title}`);
     });

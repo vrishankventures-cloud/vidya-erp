@@ -1,4 +1,4 @@
-import { S, SCHOOL, uid, emit, notify, commit, todayISO, actorName, staff, me, workingDays, isWorkingDay, dateRange, dfmt, rupee, addDays, onSchoolLoad, slipHooks, leaveHooks, roleHolders, SECTIONS, countPeriods } from './store.js';
+import { S, SCHOOL, uid, emit, notify, commit, todayISO, actorName, staff, me, workingDays, isWorkingDay, dateRange, dfmt, rupee, addDays, onSchoolLoad, slipHooks, leaveHooks, roleHolders, SECTIONS, countPeriods, principals } from './store.js';
 import { onJobs } from './attn.js';
 import { postFnF, reversePayroll } from './finance.js';
 export const RATES = [{
@@ -343,7 +343,7 @@ export const PY = {
         p.status = 'verified';
         p.verifiedBy = actorName();
         p.verifiedById = me();
-        notify('stf_principal', 'Payroll to approve', `${month}: net ${rupee(Object.values(p.slips).reduce((a, x) => a + x.net, 0))}`, 'briefcase', 'school/hrms');
+        principals().forEach(id => notify(id, 'Payroll to approve', `${month}: net ${rupee(Object.values(p.slips).reduce((a, x) => a + x.net, 0))}`, 'briefcase', 'school/hrms'));
         const ev = emit('PayrollVerified', `${month} verified by accounts`, ['Sent to the principal to approve and lock']);
         commit();
         return { ev };
@@ -600,7 +600,7 @@ export const PY = {
         const served = dateRange(todayISO(), lastDay).length - 1;
         const short = Math.max(0, notice - served);
         st.exit = { at: Date.now(), lastDay, reason: reason.trim(), status: 'serving', shortfall: short, clear: {} };
-        [...roleHolders('hr'), 'stf_principal'].forEach(id => notify(id, 'Resignation', `${st.name}: last day ${dfmt(lastDay)}${short ? ` (${short} day(s) short of notice)` : ''}`, 'briefcase', 'school/hrms'));
+        [...new Set([...roleHolders('hr'), ...principals()])].forEach(id => notify(id, 'Resignation', `${st.name}: last day ${dfmt(lastDay)}${short ? ` (${short} day(s) short of notice)` : ''}`, 'briefcase', 'school/hrms'));
         const gaps = SECTIONS.flatMap(sec => Object.entries(S.allocations?.[sec] ?? {}).filter(([, t]) => t === staffId).map(([sub]) => `${sec} ${sub}`));
         const ev = emit('StaffResigned', `${st.name}: last day ${dfmt(lastDay)}`, [short ? `${short} day(s) short of the ${notice}-day notice; recovery added to the settlement` : `Notice of ${notice} days served`, gaps.length ? `Timetable gaps to fill: ${gaps.join(', ')}` : 'No timetable periods', 'Clearance opened with library, stores, IT and accounts']);
         commit();

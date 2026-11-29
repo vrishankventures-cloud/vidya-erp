@@ -82,7 +82,28 @@ export function canApproveRegister() {
 }
 export const RUNTIME = { server: false };
 /** Staff holding a role, by role id (used to route alerts to the coordinator, HR, ...). */
-export const roleHolders = (...roleIds) => S.staff.filter(x => x.role && roleIds.includes(x.role)).map(x => x.id);
+/** People acting today for these staff members under an active delegation. */
+export const delegatesOf = (ids) => { const d = todayISO(); return (S.delegations ?? []).filter(x => ids.includes(x.from) && x.fromDate <= d && x.toDate >= d).map(x => x.to); };
+/** Staff holding a role (current staff only), plus anyone they have delegated to today. */
+export const roleHolders = (...roleIds) => {
+    const base = S.staff.filter(x => !x.left && x.role && roleIds.includes(x.role)).map(x => x.id);
+    return [...new Set([...base, ...delegatesOf(base)])];
+};
+/** Who a request for these roles goes to: their holders and delegates, else the principal, else the school admin. */
+export const routeTo = (...roleIds) => { const r = roleHolders(...roleIds); if (r.length)
+    return r; const p = roleHolders('principal'); return p.length ? p : ['usr_admin']; };
+/** Whoever holds the principal role today (with delegates), never a fixed person. */
+export const principals = () => routeTo('principal');
+/** The signed-in person and everyone who has delegated their approvals to them today. */
+export function actingFor() { const id = me(); const d = todayISO(); return [id, ...(S.delegations ?? []).filter(x => x.to === id && x.fromDate <= d && x.toDate >= d).map(x => x.from)]; }
+/** Modules register what is waiting for the signed-in person (see the Approvals inbox). */
+export const inboxSources = [];
+export const otherRequests = () => inboxSources.flatMap(f => { try {
+    return f();
+}
+catch {
+    return [];
+} }).sort((a, b) => b.at - a.at);
 export const USERS = {
     admin: { id: 'usr_admin', name: 'Anita Rao', role: 'School Super Admin' },
     school: { id: 'stf_principal', name: 'Dr. Meera Iyer', role: 'Principal' },
@@ -852,8 +873,7 @@ export const A = {
         alertIds.forEach(i => { const s = student(i); notify(s.parentId, 'Absent alert', `${s.name} was marked absent in ${sec} today. Apply leave or report an error.`, 'alert', 'parent/requests'); notify(s.id, 'Marked absent today', `Class ${sec}`, 'alert'); });
         ids.filter(i => marks[i] === 'T').forEach(i => { const s = student(i); if (!prev?.submitted || prev.marks[i] !== 'T')
             notify(s.parentId, 'Late arrival', `${s.name} arrived late to ${sec} today.`, 'clock'); });
-        const coord = roleHolders('coordinator');
-        const watchers = coord.length ? coord : ['stf_principal'];
+        const watchers = routeTo('coordinator');
         if (late && !prev?.submitted)
             watchers.forEach(w => notify(w, 'Late attendance submission', `${sec} submitted after the ${pol.cutoff} cut-off`, 'clock', 'school/attendance'));
         const n = pol.consecutiveAbsent ?? 3;
@@ -1180,7 +1200,7 @@ export const A = {
         e.sid = sid;
         const more = admissionHooks.afterConfirm(e, s);
         notify(pid, `Welcome to ${SCHOOL.short}`, `${e.child} is admitted to ${sec} (roll ${roll}${house ? `, ${house} house` : ''}). Your login and app link come by SMS.`, 'check');
-        notify(classTeacherOf(sec)?.id ?? 'stf_principal', 'New student in your class', `${e.child} joins ${sec} as roll ${roll}`, 'users', 'teacher/class');
+        notify(classTeacherOf(sec)?.id ?? principals()[0], 'New student in your class', `${e.child} joins ${sec} as roll ${roll}`, 'users', 'teacher/class');
         const ev = emit('StudentAdmitted', `${e.child} admitted to ${sec} · ${s.adm}`, [
             `Admission number ${s.adm} generated`, 'Student and parent logins created (server mode)', plan, `Section ${sec}, roll ${roll}${house ? `, ${house} house` : ''} allotted`,
             ...more, 'Listed in the UDISE+ student export', 'Welcome message to the parent (SMS and email in server mode)',
@@ -1361,6 +1381,37 @@ export const A = {
         const ev = emit('FeeReminderSent', list.length === 1 ? `${list[0].name} · ${rupee(outstanding(list[0].id))}` : `${list.length} families reminded`, [`${list.length} reminder(s) to primary guardians (app, plus SMS and WhatsApp in server mode)`, 'Reminder logged on the demand', 'No messages sent to students']);
         commit();
         return ev;
+    },
+    /** Takes a role away from a staff member; they can't sign in to that portal until given a role again. */
+    unassignRole(staffId) {
+        const st = S.staff.find(x => x.id === staffId);
+        if (!st?.role)
+            return { error: 'This person holds no role.' };
+        const r = S.roles.find(x => x.id === st.role);
+        if (st.role === 'principal' && holdersOfRole('principal').length <= 1)
+            return { error: 'The school needs a principal. Assign the role to someone else first; that moves it.' };
+        const open = (S.approvals ?? []).filter(a => a.status === 'pending' && a.steps?.[a.step ?? 0]?.ids?.includes(staffId)).length;
+        st.role = undefined;
+        S.roles.forEach(x => { x.users = holdersOfRole(x.id).length; });
+        notify(st.id, 'Role removed', `You no longer hold ${r?.name ?? 'your role'}.`, 'lock');
+        const ev = emit('RoleRemoved', `${st.name} no longer holds ${r?.name ?? 'a role'}`, ['Their sign-in to that portal stops', open ? `${open} pending approval(s) move to the next approver for the role` : 'No pending approvals affected', 'Audit entry written']);
+        commit();
+        return { ev };
+    },
+    /** Deletes a custom role that no one holds. System roles can't be deleted. */
+    deleteRole(roleId) {
+        const r = S.roles.find(x => x.id === roleId);
+        if (!r)
+            return { error: 'Unknown role.' };
+        if (r.system)
+            return { error: 'System roles can’t be deleted. Remove their holders instead.' };
+        const h = holdersOfRole(roleId);
+        if (h.length)
+            return { error: `Remove ${h.map(x => x.name).join(', ')} from the role first.` };
+        S.roles = S.roles.filter(x => x !== r);
+        const ev = emit('RoleDeleted', r.name, ['Removed from the role catalogue', 'Audit entry written']);
+        commit();
+        return { ev };
     },
     createRole(name, portal) {
         const n = name.trim();
@@ -1670,8 +1721,7 @@ export function coverToConfirm(subs, forName) {
     const n = subs.filter(x => x.status === 'proposed').length;
     if (!n)
         return;
-    const who = S.staff.filter(x => x.role === 'coordinator').map(x => x.id);
-    (who.length ? who : ['stf_principal']).forEach(id => notify(id, 'Cover to confirm', `${n} period(s) for ${forName}: check the proposed substitutes`, 'calendar', 'school/academics'));
+    routeTo('coordinator').forEach(id => notify(id, 'Cover to confirm', `${n} period(s) for ${forName}: check the proposed substitutes`, 'calendar', 'school/academics'));
 }
 export function proposeSubs(staffId, dates) {
     const res = [];

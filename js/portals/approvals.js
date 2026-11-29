@@ -1,4 +1,6 @@
-import { S, me, staff, todayISO, addDays } from '../store.js';
+// Approvals inbox (School and Teacher portals) and the Workflow centre editor (Admin).
+import '../inbox.js';
+import { S, me, staff, todayISO, addDays, otherRequests } from '../store.js';
 import { W, KIND_LABEL, approversOf, canDecide, myQueue, stepWho } from '../workflow.js';
 import { ui, icon, esc, fdate, ago, chip, card, pageHead, empty, toast, toastEvent, rerender, ask, avatar, inr } from '../ui.js';
 const done = (r) => { if (r.error)
@@ -39,6 +41,7 @@ export function approvalsInbox(sub = 'Requests that need your decision move thro
     return `${pageHead('Approvals', sub)}
   <div class="grid g-main"><div class="stack-lg">
     ${card(`${icon('inbox', 16)} Waiting for you (${queue.length})`, queue.length ? `<div class="list">${queue.map(a => row(a, 'act')).join('')}</div>` : empty('Nothing waiting for you', 'check'))}
+    ${(() => { const other = otherRequests(); return other.length ? card(`${icon('layers', 16)} Other requests waiting for you (${other.length})`, `<div class="list">${other.slice(0, 40).map(x => `<a class="item" href="${x.link}" style="text-decoration:none;color:inherit"><span class="item-ic info">${icon('inbox', 16)}</span><div class="grow"><div class="t small">${esc(x.title)}</div><div class="s">${esc(x.kind)} · ${esc(x.sub)}</div></div>${icon('chev', 14)}</a>`).join('')}</div>`) : ''; })()}
     ${watch.length ? card(`${icon('clock', 16)} In progress elsewhere (${watch.length})`, `<div class="list">${watch.slice(0, 20).map(a => row(a, 'watch')).join('')}</div>`) : ''}
     ${decided.length ? card(`${icon('check', 16)} You decided recently`, `<div class="list">${decided.map(a => row(a, 'watch')).join('')}</div>`) : ''}
   </div><div class="stack-lg">

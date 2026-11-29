@@ -26,7 +26,7 @@ const done3 = (r) => { if (r.error)
 else
     toastEvent(r.ev); };
 import { dataImport, admin2Actions } from './admin2.js';
-import { teacherLoad, clashes, countPeriods, periodsInDay, can, holdersOf, currentUser, attendanceMin } from '../store.js';
+import { teacherLoad, clashes, countPeriods, periodsInDay, can, holdersOf, currentUser, attendanceMin, otherRequests } from '../store.js';
 import { canApproveRegister, ATT_LABEL, S, A, SCHOOL, AY, SECTIONS, SUBJECTS, enrolledSections, subjectsFor, DAYS, PERIODS, todayISO, addDays, nowHM, monthKey, student, staff, studentsOf, classTeacherOf, sectionAttToday, studentAttPct, duesOf, lateFee, outstanding, subjectAt, teacherFor, markOf, audienceLabel, gradeOf, withDraft, periodsFor, dayIdx } from '../store.js';
 import { ask, ui, icon, esc, inr, inrK, fdate, fdateY, fwd, ago, ftime, chip, statusChip, kpi, card, pageHead, tabs, empty, progress, toast, toastEvent, rerender, openModal, closeModal, modalHead, avatar, bars, line, donut, monthName, downloadCSV } from '../ui.js';
 import { timetable, payslipModal, receiptModal, feeStatus, feeSummary } from './shared.js';
@@ -50,7 +50,7 @@ function feeTotals() {
     const defaulters = [...new Set(due.filter(d => d.status !== 'paid').map(d => d.sid))];
     return { demand, collected, pct: demand ? Math.round(collected / demand * 1000) / 10 : 0, todayAmt, defaulters, overdueAmt: due.filter(d => d.status !== 'paid').reduce((a, d) => a + d.amount + lateFee(d), 0) };
 }
-const pendingCount = () => myQueue().length;
+const pendingCount = () => myQueue().length + otherRequests().length;
 const periodsPerWeek = (id) => DAYS.reduce((a, _, di) => a + PERIODS.filter((p, pi) => SECTIONS.some(sec => { const sub = subjectAt(sec, di, pi); return sub && teacherFor(sec, sub) === id; })).length, 0);
 // ---------- dashboard ----------
 function dashboard() {

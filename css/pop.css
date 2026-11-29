@@ -213,3 +213,43 @@ code { border-radius: 0; }
 }
 .stamp { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-12deg); padding: 6px 16px; border: 3px solid var(--muted); color: var(--muted); font-weight: 900; font-size: 24px; letter-spacing: .1em; opacity: .55; pointer-events: none; }
 .stamp.bad { border-color: var(--bad); color: var(--bad); }
+
+/* ---------- dropdowns: same square, heavy-border language as inputs and buttons ---------- */
+select.input {
+  appearance: none; -webkit-appearance: none; cursor: pointer; font-weight: 600; padding-right: 44px; color-scheme: light;
+  background-color: var(--surface);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230d0d0d' stroke-width='3' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"),
+    linear-gradient(var(--line-2), var(--line-2));
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 10px center, right 34px top 0;
+  background-size: 14px 14px, 2px 100%;
+  transition: background-color .12s, border-color .12s, box-shadow .12s;
+}
+select.input.sm { padding-right: 38px; background-position: right 8px center, right 28px top 0; background-size: 12px 12px, 2px 100%; font-size: 13px; }
+/* the arrow block lights up in the pop colour on hover and focus */
+select.input:hover:not(:disabled), select.input:focus {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230d0d0d' stroke-width='3' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"),
+    linear-gradient(var(--pop), var(--pop));
+  background-position: right 10px center, right 0 top 0; background-size: 14px 14px, 36px 100%;
+  border-color: var(--ink);
+}
+select.input.sm:hover:not(:disabled), select.input.sm:focus { background-position: right 8px center, right 0 top 0; background-size: 12px 12px, 30px 100%; }
+select.input:focus { box-shadow: 3px 3px 0 0 var(--pop); outline: none; }
+select.input:disabled { cursor: not-allowed; color: var(--faint); background-color: var(--surface-2); border-style: dashed; }
+select.input option { background: var(--surface); color: var(--text); font-weight: 500; }
+select.input optgroup { background: var(--surface-2); color: var(--muted); font-weight: 800; font-style: normal; text-transform: uppercase; letter-spacing: .04em; font-size: 12px; }
+select.input[multiple] { padding: 4px; height: auto; background-image: none; }
+select.input[multiple] option { padding: 6px 8px; }
+select.input[multiple] option:checked { background: var(--pop); color: var(--pop-ink); }
+/* timetable grid cells */
+.cell-select { border-radius: 0; font-weight: 600; }
+.cell-select:hover { background: var(--pop); color: var(--pop-ink); border-color: var(--ink); }
+.cell-select:focus { border-color: var(--ink); box-shadow: 2px 2px 0 0 var(--pop); }
+[data-theme="dark"] select.input {
+  color-scheme: dark;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23f5f5f5' stroke-width='3' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"),
+    linear-gradient(var(--line-2), var(--line-2));
+}

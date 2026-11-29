@@ -1,4 +1,4 @@
-import { S, AY, SCHOOL, emit, notify, commit, todayISO, actorName, must, student, studentsOf, classOfSection, onSchoolLoad, subjectsFor, takes, teacherFor, staff, me, examMax, enrolledSections, SECTIONS, PRE_SUBJECTS, SUBJECTS, gradeOf, studentAttPct, dfmt, rupee, lateFee, addDays, classTeacherOf, roleHolders, approvals, marksHooks } from './store.js';
+import { S, AY, SCHOOL, emit, notify, commit, todayISO, actorName, must, student, studentsOf, classOfSection, onSchoolLoad, subjectsFor, takes, teacherFor, staff, me, examMax, enrolledSections, SECTIONS, PRE_SUBJECTS, SUBJECTS, gradeOf, studentAttPct, dfmt, rupee, lateFee, addDays, classTeacherOf, roleHolders, approvals, marksHooks, principals, routeTo, delegatesOf } from './store.js';
 import { stageForSection, levelOfSection } from './packs.js';
 import { subjectPct, yearResult } from './promotion.js';
 import { holdFor } from './finance.js';
@@ -33,10 +33,10 @@ onSchoolLoad((st, ctx) => {
 /** Head of the subject teacher's department; the coordinator when the department has none. */
 export function reviewersOf(sec, sub) {
     const t = staff(teacherFor(sec, sub));
-    const hod = S.staff.filter(x => x.hodOf && x.hodOf === t?.dept && x.id !== t?.id).map(x => x.id);
-    return hod.length ? hod : roleHolders('coordinator');
+    const hod = S.staff.filter(x => !x.left && x.hodOf && x.hodOf === t?.dept && x.id !== t?.id).map(x => x.id);
+    return hod.length ? [...new Set([...hod, ...delegatesOf(hod)])].filter(id => id !== t?.id) : roleHolders('coordinator').filter(id => id !== t?.id);
 }
-const controllers = () => { const c = roleHolders('examcontroller'); return c.length ? c : ['stf_principal']; };
+const controllers = () => routeTo('examcontroller');
 marksHooks.submitted = (exam, sec, sub) => reviewersOf(sec, sub).forEach(id => notify(id, 'Marks to verify', `${S.exams.find(e => e.id === exam)?.name} · ${sec} · ${sub}`, 'award', 'teacher/verify'));
 // ---------- admit cards ----------
 /** Whether a student gets an admit card, and why not. */
@@ -302,7 +302,7 @@ export const EX = {
             } });
         const ufm = Object.entries(entries).filter(([, v]) => v === 'UFM').map(([sid]) => student(sid).name);
         if (ufm.length)
-            [...controllers(), 'stf_principal'].forEach(id => notify(id, 'Malpractice reported', `${e.name} · ${sub} · ${sec}: ${ufm.join(', ')}`, 'alert', 'school/exams'));
+            [...new Set([...controllers(), ...principals()])].forEach(id => notify(id, 'Malpractice reported', `${e.name} · ${sub} · ${sec}: ${ufm.join(', ')}`, 'alert', 'school/exams'));
         const ev = emit('PaperAttendance', `${e.name} · ${sub} · ${sec}: ${Object.values(entries).filter(v => v === 'P').length} present`, [filled ? `${filled} absent mark(s) filled as AB` : 'Marks sheet unchanged', ...(ufm.length ? [`${ufm.length} malpractice case(s) reported to the exam cell`] : [])]);
         commit();
         return { ev };
@@ -400,7 +400,7 @@ export const EX = {
             return { error: `${missing.length} student(s) have no remark: ${missing.slice(0, 3).map(s => s.name).join(', ')}${missing.length > 3 ? '…' : ''}.` };
         list.forEach(s => { const r = S.remarks[s.id]; if (r.status === 'draft' || r.status === 'rejected')
             r.status = 'submitted'; });
-        notify('stf_principal', 'Remarks to approve', `${sec}: ${list.length} report card remark(s)`, 'pen', 'school/exams');
+        principals().forEach(id => notify(id, 'Remarks to approve', `${sec}: ${list.length} report card remark(s)`, 'pen', 'school/exams'));
         const ev = emit('RemarksSubmitted', `${sec}: ${list.length} remark(s)`, ['Sent to the principal']);
         commit();
         return { ev };
@@ -462,7 +462,7 @@ export const EX = {
         });
         const annualDone = e.type === 'annual' && enrolledSections().every(x => e.published?.[x]);
         if (annualDone)
-            notify('stf_principal', 'Annual results published', 'Every section is published. Start the year-end promotion run.', 'award', 'school/yearend');
+            principals().forEach(id => notify(id, 'Annual results published', 'Every section is published. Start the year-end promotion run.', 'award', 'school/yearend'));
         const ev = emit('ReportCardsPublished', `${e.name} · ${sec}: ${list.length - held.length} card(s)${held.length ? `, ${held.length} held for fees` : ''}`, [
             'Parent and Student portals show the results', 'Each card carries a verification code and QR code', ptm ? `PTM booking open for ${dfmt(ptm.date)}` : 'No PTM open for this section',
             ...(annualDone ? ['All annual results out: promotion proposals can start'] : [])
