@@ -253,3 +253,27 @@ select.input[multiple] option:checked { background: var(--pop); color: var(--pop
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23f5f5f5' stroke-width='3' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"),
     linear-gradient(var(--line-2), var(--line-2));
 }
+
+/* ---------- fitting narrow screens ---------- */
+/* children of wrapping rows never grow wider than the row; a tab strip scrolls instead of pushing the page wide */
+.row.wrap > *, .head-actions > *, .card-head > * { max-width: 100%; min-width: 0; }
+.row > .tabs, .head-actions > .tabs, .card-head .tabs { min-width: 0; }
+.card-head > .row { flex-wrap: wrap; }
+.row.between { flex-wrap: wrap; }
+.chip { max-width: 100%; overflow: hidden; }
+.kpi > * { min-width: 0; } .kpi .value { overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .kpi .value { font-size: 24px; line-height: 32px; }
+}
+@media (max-width: 640px) {
+  .kpi { padding: 12px 12px 12px 18px; }
+  .kpi .value { font-size: 20px; line-height: 28px; }
+  .kpi .label { font-size: 10px; letter-spacing: .04em; }
+  .kpi-top { gap: 4px; }
+  /* approval cards: Approve / Reject move under the request instead of covering it */
+  .item.ap { flex-wrap: wrap; }
+  .item.ap > .grow { flex: 1 1 calc(100% - 50px); }
+  .item.ap > .ap-acts { width: 100%; justify-content: flex-end; }
+}
+/* date and month pickers shrink to their column instead of spilling past it */
+.field { min-width: 0; } .field > .input, .form-grid .input { min-width: 0; max-width: 100%; }

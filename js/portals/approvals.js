@@ -25,8 +25,8 @@ function row(a, mode) {
     const who = mode === 'watch' && a.status === 'pending' ? `<div class="tiny faint">Waiting for ${approversOf(a).map(id => esc(staff(id).name)).join(', ') || 'the school admin'}</div>` : '';
     const acts = mode === 'act' && canDecide(a) ? `<button class="btn sm primary" data-act="apOk" data-id="${a.id}">Approve</button><button class="btn sm ghost" data-act="apNo" data-id="${a.id}">Reject</button>`
         : mode === 'mine' && (a.status === 'pending' || (a.status === 'approved' && (a.kind === 'staffLeave' || a.kind === 'studentLeave'))) ? `<button class="btn sm ghost" data-act="apCancel" data-id="${a.id}">${a.status === 'pending' ? 'Withdraw' : 'Cancel leave'}</button>` : '';
-    return `<div class="item" style="align-items:flex-start">${avatar(a.byName, 34)}<div class="grow"><div class="row wrap" style="gap:6px">${chip(KIND_LABEL[a.kind], 'accent')}${st}${due}</div>
-    <div class="t small" style="margin-top:4px">${esc(a.title)}</div><div class="s">${esc(a.byName)} · ${ago(a.at)}</div>${who}${trailHtml(a)}</div><div class="row" style="gap:4px">${acts}</div></div>`;
+    return `<div class="item ap" style="align-items:flex-start">${avatar(a.byName, 34)}<div class="grow"><div class="row wrap" style="gap:6px">${chip(KIND_LABEL[a.kind], 'accent')}${st}${due}</div>
+    <div class="t small" style="margin-top:4px">${esc(a.title)}</div><div class="s">${esc(a.byName)} · ${ago(a.at)}</div>${who}${trailHtml(a)}</div>${acts ? `<div class="row ap-acts" style="gap:4px">${acts}</div>` : ''}</div>`;
 }
 /** The inbox: waiting for you, everything in progress (approvers), your own requests, delegation. */
 export function approvalsInbox(sub = 'Requests that need your decision move through the chains set in Admin → Workflow centre. The last approval makes the request take effect.') {

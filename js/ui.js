@@ -192,7 +192,7 @@ export function line(data, { h = 160, max = 100, min = 0, fmt = (v) => String(v)
       ${data.map((d, i) => `<span class="ldot" style="left:${x(i).toFixed(3)}%;top:${y(d.value).toFixed(3)}%" title="${esc(d.label)}: ${esc(fmt(d.value))}"></span>`).join('')}
       <span class="lval" style="left:${x(n - 1).toFixed(3)}%;top:${y(last.value).toFixed(3)}%">${esc(fmt(last.value))}</span>
     </div>
-    <div class="llbls">${data.map((d, i) => `<span style="left:${x(i).toFixed(3)}%">${i % every === 0 || i === n - 1 ? esc(d.label) : ''}</span>`).join('')}</div>
+    <div class="llbls">${data.map((d, i) => `<span style="left:${x(i).toFixed(3)}%">${i === n - 1 || (i % every === 0 && n - 1 - i >= every) ? esc(d.label) : ''}</span>`).join('')}</div>
   </div>`;
 }
 export function donut(pct, { size = 128, label = '', sub = '' } = {}) {
