@@ -1,0 +1,26 @@
+{
+  "name": "Vidya ERP — School management",
+  "short_name": "Vidya ERP",
+  "description": "School ERP with admin, school, teacher, student and parent portals.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Punch in", "short_name": "Punch", "url": "./#/teacher/punch", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Pay fees", "short_name": "Fees", "url": "./#/parent/fees", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "School dashboard", "short_name": "Dashboard", "url": "./#/school/dashboard", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
