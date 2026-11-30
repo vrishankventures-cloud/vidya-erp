@@ -135,7 +135,7 @@ const portal = {
             const h = S.homework.find(x => x.id === d.id);
             if (!h)
                 return;
-            openModal(`${modalHead('Submit homework', `${h.subject} · ${h.title}`)}<form class="stack" data-form="doSubmit"><input type="hidden" name="id" value="${h.id}">
+            openModal(`${modalHead('Submit homework', `${esc(h.subject)} · ${esc(h.title)}`)}<form class="stack" data-form="doSubmit"><input type="hidden" name="id" value="${h.id}">
         <label class="field">Your answer or note<textarea class="input" name="text" placeholder="Type your answer, or add a note for your teacher" autofocus></textarea></label>
         <label class="field">Attach a photo or file<input class="input" type="file" name="file" accept="image/*,.pdf" capture="environment"></label>
         <div class="modal-foot"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary">${icon('send', 16)} Submit</button></div></form>`);

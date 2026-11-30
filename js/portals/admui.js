@@ -104,7 +104,7 @@ export function enquiryModal(id) {
     const appFee = S.admissions?.appFee ?? 0;
     const step = (n, label, ok, body) => `<div class="step" style="padding:12px;border:1px solid var(--line);margin-bottom:8px"><div class="row between"><b class="small">${n}. ${label}</b>${ok ? chip('Done', 'ok') : ''}</div>${body}</div>`;
     const docs = docList(`enq:${e.id}`, e.docs ?? [], live && st !== 'Admitted');
-    openModal(`${modalHead(e.child, `${clsName(e)} · ${e.appNo ?? 'No application yet'} · ${e.stage}${e.status && e.status !== 'open' ? ' · ' + e.status : ''}`)}
+    openModal(`${modalHead(e.child, `${esc(clsName(e))} · ${e.appNo ?? 'No application yet'} · ${e.stage}${e.status && e.status !== 'open' ? ' · ' + e.status : ''}`)}
   <div class="row wrap" style="gap:6px;margin-bottom:12px">${chip(QUOTAS[e.quota ?? 'general'], e.quota === 'rte' ? 'info' : '')}${e.gender ? chip(e.gender === 'F' ? 'Girl' : 'Boy') : ''}${e.dob ? chip('Born ' + fdateY(e.dob)) : ''}${age ? chip(age, /needs/.test(age) ? 'bad' : 'warn') : e.dob ? chip('Age rule met', 'ok') : ''}${e.status === 'waitlisted' ? chip(`Waitlist #${e.waitRank}`, 'warn') : ''}</div>
   <dl class="kv"><dt>Parent</dt><dd>${esc(e.parent)} · ${esc(e.phone)}${e.email ? ' · ' + esc(e.email) : ''}</dd><dt>Source</dt><dd>${esc(e.source)} · ${fdt(e.at)}</dd>
     <dt>Counsellor</dt><dd>${live && can('admissions', 'edit') ? `<select class="input" style="max-width:280px" data-act="admCouns" data-id="${e.id}"><option value="">—</option>${staffOpts(e.counsellor ?? '')}</select>` : esc(staff(e.counsellor ?? '')?.name ?? '—')}</dd>
@@ -140,7 +140,7 @@ function applicationForm(e) {
         return `<label class="field">Guardian ${i + 1}<input class="input" name="g${i}n" value="${esc(x.name)}" ${i ? '' : 'required'}></label><label class="field">Relation<select class="input" name="g${i}r">${['Father', 'Mother', 'Guardian', 'Grandparent'].map(r => opt(r, r, r === x.relation)).join('')}</select></label>
       <label class="field">Mobile<input class="input" name="g${i}p" inputmode="tel" value="${esc(x.phone)}"></label><label class="field">Custody<select class="input" name="g${i}c">${[['yes', 'Yes'], ['restricted', 'Restricted (court order)'], ['no', 'No access']].map(([v, l]) => opt(v, l, (x.custody ?? 'yes') === v)).join('')}</select></label>`;
     };
-    openModal(`${modalHead('Application form', `${e.child} · ${clsName(e)}`)}<form class="stack" data-form="admApply"><input type="hidden" name="id" value="${e.id}">
+    openModal(`${modalHead('Application form', `${esc(e.child)} · ${esc(clsName(e))}`)}<form class="stack" data-form="admApply"><input type="hidden" name="id" value="${e.id}">
     <div class="form-grid"><label class="field">Gender<select class="input" name="gender">${opt('M', 'Boy', e.gender === 'M')}${opt('F', 'Girl', e.gender === 'F')}</select></label><label class="field">Date of birth<input class="input" type="date" name="dob" value="${esc(e.dob ?? '')}" max="${todayISO()}" required></label>
     <label class="field full">Address<input class="input" name="address" value="${esc(a?.address ?? '')}" required></label><label class="field">City<input class="input" name="city" value="${esc(a?.city ?? SCHOOL.city)}" required></label><label class="field">PIN<input class="input" name="pin" inputmode="numeric" pattern="[0-9]{6}" value="${esc(a?.pin ?? '')}" required></label>
     <label class="field">Previous school<input class="input" name="prevSchool" value="${esc(a?.prevSchool ?? '')}"></label><label class="field">Nationality<input class="input" name="nationality" value="${esc(a?.nationality ?? 'Indian')}"></label>
@@ -214,7 +214,7 @@ function recordEditor(s) {
     <label class="field">Custody<select class="input" name="g${i}c">${[['yes', 'Yes'], ['restricted', 'Restricted'], ['no', 'No access']].map(([v, l]) => opt(v, l, (x.custody ?? 'yes') === v)).join('')}</select></label>`;
     };
     const p = (i) => `<label class="field">Pickup ${i + 1}<input class="input" name="p${i}n" value="${esc(ps[i]?.name ?? '')}"></label><label class="field">Relation<input class="input" name="p${i}r" value="${esc(ps[i]?.relation ?? '')}"></label><label class="field full">Mobile<input class="input" name="p${i}p" value="${esc(ps[i]?.phone ?? '')}"></label>`;
-    openModal(`${modalHead('Edit record', `${s.name} · ${s.sec} · name, date of birth and gender change through a correction request`)}<form class="stack" data-form="recSave"><input type="hidden" name="sid" value="${s.id}">
+    openModal(`${modalHead('Edit record', `${esc(s.name)} · ${esc(s.sec)} · name, date of birth and gender change through a correction request`)}<form class="stack" data-form="recSave"><input type="hidden" name="sid" value="${s.id}">
     <div class="form-grid"><label class="field full">Address<input class="input" name="line" value="${esc(s.address?.line ?? '')}"></label><label class="field">City<input class="input" name="city" value="${esc(s.address?.city ?? '')}"></label><label class="field">PIN<input class="input" name="pin" value="${esc(s.address?.pin ?? '')}" pattern="[0-9]{6}"></label>
     ${g(0)}${g(1)}${p(0)}${p(1)}
     <label class="field">Allergies<input class="input" name="allergies" value="${esc(h?.allergies ?? '')}"></label><label class="field">Conditions<input class="input" name="conditions" value="${esc(h?.conditions ?? '')}"></label>
@@ -227,7 +227,7 @@ function recordEditor(s) {
 }
 function changeForm(s) {
     const docs = (s.docs ?? []).filter(d => d.status !== 'rejected');
-    openModal(`${modalHead('Request a correction', `${s.name} · fill only what should change`)}<form class="stack" data-form="recReq"><input type="hidden" name="sid" value="${s.id}">
+    openModal(`${modalHead('Request a correction', `${esc(s.name)} · fill only what should change`)}<form class="stack" data-form="recReq"><input type="hidden" name="sid" value="${s.id}">
     <div class="form-grid"><label class="field">Name<input class="input" name="name" placeholder="${esc(s.name)}"></label><label class="field">Date of birth<input class="input" type="date" name="dob"></label>
     <label class="field">Gender<select class="input" name="gender"><option value="">No change</option>${opt('M', 'Boy')}${opt('F', 'Girl')}</select></label><label class="field">Blood group<input class="input" name="blood" placeholder="${esc(s.blood)}"></label>
     <label class="field">Mobile<input class="input" name="phone" placeholder="${esc(s.guardian.phone)}"></label><label class="field">Address line<input class="input" name="address"></label>

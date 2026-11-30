@@ -515,6 +515,7 @@ const GLOBAL = {
       <a class="notif" href="#/" data-act="logout"><span class="item-ic">${icon('logout', 16)}</span><div class="grow"><div class="t">Sign out</div></div></a></div>`);
     },
     theme: () => { theme = theme === 'light' ? 'dark' : 'light'; localStorage.setItem(THEME_KEY, theme); applyTheme(); render(); },
+    print: () => window.print(),
     notifs: () => notifPanel(),
     close: (_d, el) => { closeModal(); const href = el.getAttribute('href'); if (el.tagName === 'A' && href)
         location.hash = href; },

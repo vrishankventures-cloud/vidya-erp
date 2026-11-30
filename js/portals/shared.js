@@ -79,7 +79,7 @@ export function payslipModal(slip) {
     <div class="row between" style="margin-top:14px;padding:14px;border-radius:6px;background:#f5f5f5"><b>Net pay</b><b style="font-size:20px">${inr(slip.net)}</b></div>
     <p class="muted tiny" style="margin:10px 0 0">Employer PF ${inr(slip.employerPf)} · Statutory wage share ${slip.wageRatio}% of CTC. Computer-generated payslip; TDS is indicative under the new regime.</p>
   </div>
-  <div class="modal-foot"><button class="btn" data-act="close">Close</button><button class="btn primary" onclick="window.print()">${icon('print', 16)} Print / PDF</button></div>`, 'wide');
+  <div class="modal-foot"><button class="btn" data-act="close">Close</button><button class="btn primary" data-act="print">${icon('print', 16)} Print / PDF</button></div>`, 'wide');
 }
 export function receiptModal(rec) {
     if (!rec)
@@ -100,7 +100,7 @@ export function receiptModal(rec) {
       <tr><td><b>Total paid</b></td><td class="num"><b>${inr(rec.amount)}</b></td></tr></tbody></table>
     <p class="muted tiny" style="margin:12px 0 0">Financial year ${esc(rec.fy ?? AY)}. Computer-generated; no signature required.${voidd ? ` ${rec.status === 'bounced' ? 'The cheque was returned by the bank' : 'This receipt was cancelled'}${rec.cancelReason ? `: ${esc(rec.cancelReason)}` : ''}.` : ''}</p>
   </div>
-  <div class="modal-foot"><button class="btn" data-act="close">Close</button><button class="btn primary" onclick="window.print()">${icon('print', 16)} Print / PDF</button></div>`);
+  <div class="modal-foot"><button class="btn" data-act="close">Close</button><button class="btn primary" data-act="print">${icon('print', 16)} Print / PDF</button></div>`);
 }
 export function feeStatus(d) {
     if (d.status === 'paid')

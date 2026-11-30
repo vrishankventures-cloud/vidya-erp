@@ -87,7 +87,7 @@ export function printDocs(title, docs) {
     C.logAccess(title, location.hash); // who opened which document
     openModal(`${modalHead(title, `${docs.length} page(s) · use “Save as PDF” in the print dialog`)}
     <div class="print-area docs">${docs.join('')}</div>
-    <div class="modal-foot"><button class="btn" data-act="close">Close</button><button class="btn primary" onclick="window.print()">${icon('print', 16)} Print / PDF</button></div>`, 'wide');
+    <div class="modal-foot"><button class="btn" data-act="close">Close</button><button class="btn primary" data-act="print">${icon('print', 16)} Print / PDF</button></div>`, 'wide');
 }
 export const printReportCards = (students) => printDocs(students.length === 1 ? `Report card · ${students[0].name}` : `Report cards · ${students[0]?.sec ?? ''}`, students.map(reportCardDoc));
 export const printCertificate = (c) => printDocs(`${CERT_LABEL[c.kind]} · ${c.no}`, [certificateDoc(c)]);
