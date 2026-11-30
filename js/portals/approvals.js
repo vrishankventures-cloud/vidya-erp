@@ -1,7 +1,7 @@
 // Approvals inbox (School and Teacher portals) and the Workflow centre editor (Admin).
 import '../inbox.js';
-import { S, me, staff, todayISO, addDays, otherRequests } from '../store.js';
-import { W, KIND_LABEL, approversOf, canDecide, myQueue, stepWho } from '../workflow.js';
+import { S, me, staff, todayISO, addDays, otherRequests, moduleOf } from '../store.js';
+import { W, KIND_LABEL, KIND_MODULE, approversOf, canDecide, myQueue, stepWho } from '../workflow.js';
 import { ui, icon, esc, fdate, ago, chip, card, pageHead, empty, toast, toastEvent, rerender, ask, avatar, inr } from '../ui.js';
 const done = (r) => { if (r.error)
     toast(esc(r.error), 'bad', 6000);
@@ -32,16 +32,19 @@ function row(a, mode) {
 export function approvalsInbox(sub = 'Requests that need your decision move through the chains set in Admin → Workflow centre. The last approval makes the request take effect.') {
     const mine = myQueue();
     const isAdmin = S.session?.portal === 'admin';
-    const queue = isAdmin ? all().filter(a => a.status === 'pending') : mine;
+    const m = ui.apMod || '';
+    const byMod = (a) => !m || KIND_MODULE[a.kind] === m;
+    const queue = (isAdmin ? all().filter(a => a.status === 'pending') : mine).filter(byMod);
     // the wider pipeline is for school-office approvers and the admin; teachers see their own queue and requests
-    const watch = S.session?.portal === 'teacher' ? [] : all().filter(a => a.status === 'pending' && !queue.includes(a));
-    const own = all().filter(a => a.by === me()).slice(0, 15);
-    const decided = all().filter(a => a.status !== 'pending' && a.trail.some(t => t.by === me())).slice(0, 10);
+    const watch = (S.session?.portal === 'teacher' ? [] : all().filter(a => a.status === 'pending' && !queue.includes(a))).filter(byMod);
+    const own = all().filter(a => a.by === me()).filter(byMod).slice(0, 15);
+    const decided = all().filter(a => a.status !== 'pending' && a.trail.some(t => t.by === me())).filter(byMod).slice(0, 10);
     const dels = (S.delegations ?? []).filter(d => d.from === me() || d.to === me());
-    return `${pageHead('Approvals', sub)}
+    const modSel = `<select class="input sm" style="width:auto" data-change="apMod"><option value="">All modules</option>${Object.entries(S.modules).map(([k, mo]) => `<option value="${esc(k)}" ${k === m ? 'selected' : ''}>${esc(mo.label)}</option>`).join('')}</select>`;
+    return `${pageHead('Approvals', sub, modSel)}
   <div class="grid g-main"><div class="stack-lg">
     ${card(`${icon('inbox', 16)} Waiting for you (${queue.length})`, queue.length ? `<div class="list">${queue.map(a => row(a, 'act')).join('')}</div>` : empty('Nothing waiting for you', 'check'))}
-    ${(() => { const other = otherRequests(); return other.length ? card(`${icon('layers', 16)} Other requests waiting for you (${other.length})`, `<div class="list">${other.slice(0, 40).map(x => `<a class="item" href="${x.link}" style="text-decoration:none;color:inherit"><span class="item-ic info">${icon('inbox', 16)}</span><div class="grow"><div class="t small">${esc(x.title)}</div><div class="s">${esc(x.kind)} · ${esc(x.sub)}</div></div>${icon('chev', 14)}</a>`).join('')}</div>`) : ''; })()}
+    ${(() => { const other = otherRequests().filter(x => !m || moduleOf(((x.kind || '') + ' ' + (x.title || ''))) === m); return other.length ? card(`${icon('layers', 16)} Other requests waiting for you (${other.length})`, `<div class="list">${other.slice(0, 40).map(x => `<a class="item" href="${x.link}" style="text-decoration:none;color:inherit"><span class="item-ic info">${icon('inbox', 16)}</span><div class="grow"><div class="t small">${esc(x.title)}</div><div class="s">${esc(x.kind)} · ${esc(x.sub)}</div></div>${icon('chev', 14)}</a>`).join('')}</div>`) : ''; })()}
     ${watch.length ? card(`${icon('clock', 16)} In progress elsewhere (${watch.length})`, `<div class="list">${watch.slice(0, 20).map(a => row(a, 'watch')).join('')}</div>`) : ''}
     ${decided.length ? card(`${icon('check', 16)} You decided recently`, `<div class="list">${decided.map(a => row(a, 'watch')).join('')}</div>`) : ''}
   </div><div class="stack-lg">
@@ -108,6 +111,7 @@ function chainForm(id) {
     <div class="row"><button class="btn sm primary">Save</button><button type="button" class="btn sm ghost" data-act="wfEditOpen" data-id="">Cancel</button></div></form>`;
 }
 export const approvalActions = {
+    apMod: (_d, el) => { ui.apMod = el.value; rerender(); },
     apOk: (d) => done(W.decideApproval(d.id || '', true)),
     apNo: async (d) => { const r = await ask('Reject this request?', 'The requester sees your reason.', { ok: 'Reject', danger: true, input: 'Reason', required: true }); if (typeof r === 'string')
         done(W.decideApproval(d.id || '', false, r)); },

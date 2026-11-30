@@ -72,10 +72,11 @@ export const BOARDS = [
     state('wbbme', 'West Bengal Board of Madrasah Education', 'WBBME', ['West Bengal'], { category: 'madrasa', scheme: 'wb', passPct: 25, exams: 'High Madrasah (Class 10), Alim, Fazil' }),
     state('upbme', 'Uttar Pradesh Board of Madrasa Education', 'UP Madrasa Board', ['Uttar Pradesh'], { category: 'madrasa', passPct: 33, exams: 'Munshi/Maulvi (secondary), Alim (sr. secondary)' }),
     state('asmb', 'Assam State Madrassa Board (merged into ASSEB)', 'Assam Madrassa', ['Assam'], { category: 'madrasa', passPct: 30, exams: 'High Madrassa (Class 10)' }),
+    { id: 'other', name: 'Other / not listed', short: 'Other', category: 'other', states: [], classes: '—', exams: 'School-defined', scheme: 'division', passPct: 33, attendancePct: 75, internal: 20, aliases: ['other'] },
 ];
 /** States that have no board of their own and mostly follow CBSE. */
 export const CBSE_STATES = ['Arunachal Pradesh', 'Sikkim', 'Andaman and Nicobar Islands', 'Chandigarh', 'Delhi', 'Ladakh', 'Lakshadweep'];
-export const CATEGORY_LABEL = { national: 'National boards', international: 'International curricula', state: 'State boards', open: 'Open schooling', sanskrit: 'Sanskrit boards', madrasa: 'Madrasa boards' };
+export const CATEGORY_LABEL = { national: 'National boards', international: 'International curricula', state: 'State boards', open: 'Open schooling', sanskrit: 'Sanskrit boards', madrasa: 'Madrasa boards', other: 'Other' };
 /** Finds a board by id, short name or alias (older schools store "CBSE", "CISCE", "KSEAB"). */
 export function boardById(idOrName) {
     const k = (idOrName || '').trim().toLowerCase();
@@ -88,7 +89,7 @@ export function boardsForState(st) {
     const groups = [];
     if (own.length)
         groups.push({ label: `Boards in ${st}`, boards: own });
-    ['national', 'international', 'open'].forEach(c => groups.push({ label: CATEGORY_LABEL[c], boards: BOARDS.filter(b => b.category === c && !own.includes(b)) }));
+    ['national', 'international', 'open', 'other'].forEach(c => groups.push({ label: CATEGORY_LABEL[c], boards: BOARDS.filter(b => b.category === c && !own.includes(b)) }));
     const rest = BOARDS.filter(b => !groups.some(g => g.boards.includes(b)));
     groups.push({ label: 'Other states’ boards', boards: rest });
     return groups.filter(g => g.boards.length);

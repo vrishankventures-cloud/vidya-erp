@@ -1,6 +1,7 @@
 import { S, uid, emit, notify, commit, todayISO, actorName, me, staff, student, onSchoolLoad, approvals, classTeacherOf, dfmt, rupee } from './store.js';
 import { onJobs } from './attn.js';
 export const KIND_LABEL = { staffLeave: 'Staff leave', regularisation: 'Attendance regularisation', concession: 'Fee concession', marksUnlock: 'Marks unlock', studentLeave: 'Student leave', purchase: 'Purchase', circular: 'Circular', profileChange: 'Student record change' };
+export const KIND_MODULE = { staffLeave: 'hrms', regularisation: 'attendance', concession: 'fees', marksUnlock: 'exams', studentLeave: 'attendance', purchase: 'inventory', circular: 'communication', profileChange: 'admissions' };
 const KIND_LINK = { staffLeave: 'teacher/hr', regularisation: 'teacher/punch', concession: 'school/fees', marksUnlock: 'teacher/marks', studentLeave: 'parent/requests', purchase: 'school/inventory', circular: 'school/communication', profileChange: 'parent/connect' };
 /** Chains a school starts with (it edits them in the Workflow centre). */
 const DEFAULT_STEPS = {

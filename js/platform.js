@@ -1,6 +1,6 @@
 import { provision, tenantKey, todayISO, addDays } from './store.js';
 import { SEED_PACKS, setCatalog, packKey } from './packs.js';
-const PKEY = 'vidya-platform:v1';
+const PKEY = 'vidya-platform:v2';
 export const VENDOR = { name: 'Vrishank Ventures', product: 'Vidya ERP' };
 export const ALL_MODULES = ['admissions', 'attendance', 'academics', 'homework', 'exams', 'fees', 'hrms', 'transport', 'library', 'communication', 'ptm', 'certificates', 'hostel', 'inventory'];
 export const MODULE_LABEL = {
@@ -24,7 +24,7 @@ function save() { if (!remote) {
 export function setPlatformState(p) { P = p; remote = true; listeners.forEach(f => f()); }
 export const isRemote = () => remote;
 export function loadPlatform() {
-    ['vidya-erp:v1', 'vidya-erp:v2'].forEach(k => localStorage.removeItem(k)); // single-school stores from earlier versions
+    ['vidya-erp:v1', 'vidya-erp:v2', 'vidya-platform:v1'].forEach(k => localStorage.removeItem(k)); // older stores (incl. the pre-trim demo registry)
     let saved = null;
     try {
         saved = JSON.parse(localStorage.getItem(PKEY) || 'null');
@@ -177,16 +177,11 @@ export function seedPlatform() {
     });
     const tenants = [
         base({ tenantId: 'greenwood', name: 'Greenwood Public School', short: 'Greenwood', city: 'Bengaluru', state: 'Karnataka', board: 'CBSE', plan: 'growth', status: 'active', seats: 1240, schoolType: 'k10', affiliation: '830XXX', udise: '29200XXXXXX', code: 'GPS', createdAt: Date.now() - 410 * day }),
-        base({ tenantId: 'lakeview', name: 'Lakeview International School', short: 'Lakeview', city: 'Mysuru', state: 'Karnataka', board: 'CISCE', plan: 'enterprise', status: 'active', seats: 2100, schoolType: 'k12', createdAt: Date.now() - 300 * day, admin: { name: 'Rohit Menon', email: 'admin@lakeview.example', phone: '98860 00000' } }),
-        base({ tenantId: 'sunrise', name: 'Sunrise Vidyalaya', short: 'Sunrise', city: 'Hubballi', state: 'Karnataka', board: 'KSEAB', plan: 'starter', status: 'active', seats: 860, schoolType: 'k10', createdAt: Date.now() - 150 * day, admin: { name: 'Shalini Patil', email: 'office@sunrise.example', phone: '94480 00000' } }),
-        base({ tenantId: 'ashoka', name: 'Ashoka Valley School', short: 'Ashoka Valley', city: 'Pune', state: 'Maharashtra', board: 'CBSE', plan: 'growth', status: 'trial', seats: 450, schoolType: 'k12', createdAt: Date.now() - 12 * day, trialEnds: addDays(todayISO(), 18), admin: { name: 'Vikram Deshpande', email: 'it@ashoka.example', phone: '98220 00000' } }),
-        base({ tenantId: 'riverside', name: 'Riverside Academy', short: 'Riverside', city: 'Mangaluru', state: 'Karnataka', board: 'CBSE', plan: 'starter', status: 'suspended', seats: 380, schoolType: 'k10', createdAt: Date.now() - 260 * day, admin: { name: 'Joseph Pinto', email: 'principal@riverside.example', phone: '99000 00000' } }),
     ];
     return {
         v: 1, tenants, plans, active: 'greenwood',
         audit: [
-            { id: 'pa1', at: Date.now() - 12 * day, actor: 'Platform Admin', action: 'SchoolOnboarded', detail: 'Ashoka Valley School (Pune) · Growth · 450 seats · 30-day trial' },
-            { id: 'pa2', at: Date.now() - 20 * day, actor: 'Platform Admin', action: 'SchoolStatusChanged', detail: 'Riverside Academy → suspended (invoice 60 days overdue)' },
+            { id: 'pa1', at: Date.now() - 410 * day, actor: 'Platform Admin', action: 'SchoolOnboarded', detail: 'Greenwood Public School (Bengaluru) · Growth · 1,240 seats' },
         ],
     };
 }

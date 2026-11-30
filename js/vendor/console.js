@@ -25,7 +25,7 @@ function overview() {
     const live = ts.filter(t => t.status === 'active'), trial = ts.filter(t => t.status === 'trial');
     const mrr = ts.reduce((a, t) => a + monthlyRevenue(t), 0);
     const seats = ts.filter(t => t.status !== 'suspended').reduce((a, t) => a + t.seats, 0);
-    return `${pageHead('Overview', `${esc(VENDOR.product)} by ${esc(VENDOR.name)} · AY ${AY}`, `<a class="btn primary" href="#/platform/onboard">${icon('plus', 16)} Onboard a school</a>`)}
+    return `${pageHead('Overview', `${esc(VENDOR.product)} by ${esc(VENDOR.name)} · AY ${AY}`, `<a class="btn primary" href="#/vidya/onboard">${icon('plus', 16)} Onboard a school</a>`)}
   <div class="grid g4">
     ${kpi('Schools live', live.length, `${ts.length} on the platform`, 'checkCircle')}
     ${kpi('In trial', trial.length, trial[0] ? `${esc(trial[0].short)} ends ${fdateY(trial[0].trialEnds || '')}` : 'None', 'clock')}
@@ -33,7 +33,7 @@ function overview() {
     ${kpi('Monthly revenue', inrK(mrr), `${inrK(mrr * 12)} annualised`, 'rupee')}
   </div>
   <div class="grid g-main">
-    ${card(`${icon('grid', 16)} Schools`, schoolTable(ts.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 6), true), `<a class="btn sm ghost" href="#/platform/schools">All schools ${icon('chev', 14)}</a>`)}
+    ${card(`${icon('grid', 16)} Schools`, schoolTable(ts.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 6), true), `<a class="btn sm ghost" href="#/vidya/schools">All schools ${icon('chev', 14)}</a>`)}
     ${card(`${icon('chart', 16)} Seats by school`, bars(ts.filter(t => t.status !== 'suspended').map(t => ({ label: t.short, value: t.seats })), { fmt: v => v.toLocaleString('en-IN') }))}
   </div>`;
 }
@@ -50,7 +50,7 @@ function schoolTable(list, compact = false) {
 }
 // ---------- schools ----------
 function schools() {
-    return `${pageHead('Schools', `${P.tenants.length} schools subscribed to ${esc(VENDOR.product)}. Each school's data is stored separately.`, `<a class="btn primary" href="#/platform/onboard">${icon('plus', 16)} Onboard a school</a>`)}
+    return `${pageHead('Schools', `${P.tenants.length} schools subscribed to ${esc(VENDOR.product)}. Each school's data is stored separately.`, `<a class="btn primary" href="#/vidya/onboard">${icon('plus', 16)} Onboard a school</a>`)}
   ${card('', schoolTable(P.tenants))}`;
 }
 // ---------- onboarding ----------
@@ -93,10 +93,10 @@ function onboardView() {
           <div class="form-grid"><label class="field">Licensed seats<input class="input" type="number" name="seats" min="1" max="50000" value="500" required data-input="obPrice"></label>
             <label class="field">Start<select class="input" name="start"><option value="trial">30-day free trial</option><option value="active">Active subscription</option></select></label></div>
           <div class="field">Modules<div class="check-grid" id="obModules">${moduleChecks(plan('growth').modules)}</div></div>
-          <label class="field">Starting data<select class="input" name="sample"><option value="yes">Sample data — classes, staff and students to explore</option><option value="no">Empty school — import your own students and staff</option></select></label>
+          <label class="field">Starting data<select class="input" name="sample"><option value="no">Empty school — the admin imports students and staff (recommended)</option><option value="yes">Sample data — classes, staff and students to explore</option></select></label>
         </div></section>
     </div>
-    <div class="modal-foot" style="border-top:1px solid var(--line);padding-top:20px"><a class="btn ghost" href="#/platform/schools">Cancel</a><button class="btn primary" type="submit">${icon('check', 16)} Onboard school</button></div>
+    <div class="modal-foot" style="border-top:1px solid var(--line);padding-top:20px"><a class="btn ghost" href="#/vidya/schools">Cancel</a><button class="btn primary" type="submit">${icon('check', 16)} Onboard school</button></div>
   </form>`;
 }
 const moduleChecks = (on) => ALL_MODULES.map(m => `<label class="check-row"><input type="checkbox" class="check" name="modules" value="${m}" ${on.includes(m) ? 'checked' : ''}> ${esc(MODULE_LABEL[m])}</label>`).join('');
@@ -342,7 +342,7 @@ export const consoleActions = {
         else
             t = onboard(input);
         ['obName', 'obShort', 'obLogo'].forEach(k => delete ui[k]);
-        location.hash = '#/platform/schools';
+        location.hash = '#/vidya/schools';
         openModal(`${modalHead('School onboarded', `${esc(t.name)} is ready`)}
       <div class="preview-box" style="margin-bottom:16px">${schoolLockup(t, { size: 40, cls: 'lg' })}<div class="school-meta">${esc(t.city)}, ${esc(t.state)} · ${esc(boardById(t.board).short)} · ${esc(plan(t.plan).name)} · ${t.seats.toLocaleString('en-IN')} seats</div></div>
       <div class="list">

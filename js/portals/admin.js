@@ -1,5 +1,5 @@
 import { activeTenant, plan, VENDOR } from '../platform.js';
-import { S, A, SCHOOL, AY, USERS, todayISO, holdersOfRole, STAFF_PORTALS, STANDARD_CLASSES, WINGS, studentsOf, classTeacherOf, sectionDef, classOfSection } from '../store.js';
+import { S, A, SCHOOL, AY, USERS, todayISO, holdersOfRole, STAFF_PORTALS, STANDARD_CLASSES, WINGS, studentsOf, classTeacherOf, sectionDef, classOfSection, moduleOf } from '../store.js';
 import { ask, ui, icon, esc, inr, chip, kpi, card, pageHead, tabs, toggle, empty, ago, fdt, toast, toastEvent, rerender, openModal, closeModal, modalHead, avatar, downloadCSV } from '../ui.js';
 import { fenceSVG, osmFrame } from './shared.js';
 import { dataImport, exports as govExports, admin2Actions } from './admin2.js';
@@ -41,7 +41,7 @@ function overview() {
       <div class="item"><span class="item-ic">${icon('lock', 18)}</span><div class="grow"><div class="t">Audit trail</div><div class="s">${S.audit.length} entries · retained 7 years</div></div></div></div>`)}
   </div>
   ${(() => { const t = activeTenant(); const pl = plan(t.plan); return card(`${icon('award', 18)} Subscription`, `<dl class="kv"><dt>Plan</dt><dd>${esc(pl.name)} · ${inr(pl.pricePerSeat)} / seat / year</dd><dt>Licensed seats</dt><dd>${t.seats.toLocaleString('en-IN')}</dd><dt>Status</dt><dd>${t.status === 'trial' ? `Trial until ${esc(t.trialEnds || '')}` : t.status === 'active' ? 'Active' : 'Suspended'}</dd><dt>Modules</dt><dd>${t.modules.length} of 11</dd></dl><p class="tiny faint" style="margin:12px 0 0">Managed by ${esc(VENDOR.name)}. Contact them to change plan, seats or branding.</p>`); })()}
-  ${card(`${icon('zap', 18)} Latest events`, eventList(S.events.slice(0, 5)), `<a class="btn sm ghost" href="#/admin/events">View all ${icon('chev', 14)}</a>`)}`;
+  ${(() => { const om = ui.ovMod || ''; const evs = S.events.filter(e => !om || moduleOf(e.type) === om); const sel = `<select class="input sm" style="width:auto" data-change="ovMod"><option value="">All modules</option>${Object.entries(S.modules).map(([k, mo]) => `<option value="${esc(k)}" ${k === om ? 'selected' : ''}>${esc(mo.label)}</option>`).join('')}</select>`; return card(`${icon('zap', 18)} Latest events`, eventList(evs.slice(0, 5)), `<div class="row" style="gap:8px;flex-wrap:wrap">${sel}<a class="btn sm ghost" href="#/admin/events">View all ${icon('chev', 14)}</a></div>`); })()}`;
 }
 function eventList(list) {
     if (!list.length)
@@ -50,8 +50,8 @@ function eventList(list) {
 }
 function modules() {
     return `${pageHead('Module switchboard', 'Enable or disable each module and choose which portals can see it. A disabled feature disappears from menus, APIs and apps on the next sync.')}
-  ${card('', `<div class="table-wrap"><table class="table"><thead><tr><th>Module</th><th>Enabled</th>${PORTAL_KEYS.map(p => `<th class="center">${p[0].toUpperCase() + p.slice(1)}</th>`).join('')}</tr></thead><tbody>
-    ${Object.entries(S.modules).map(([k, m]) => `<tr><td><b>${esc(m.label)}</b><div class="tiny faint">${k}</div></td><td>${toggle(m.on, `data-change="mod" data-k="${k}" aria-label="Enable ${esc(m.label)}"`)}</td>
+  ${card('', `<div class="search" style="margin-bottom:12px">${icon('search', 18)}<input class="input" type="search" placeholder="Filter modules…" data-input="filterRows" data-target="modRows" aria-label="Filter modules"></div><div class="table-wrap"><table class="table"><thead><tr><th>Module</th><th>Enabled</th>${PORTAL_KEYS.map(p => `<th class="center">${p[0].toUpperCase() + p.slice(1)}</th>`).join('')}</tr></thead><tbody id="modRows">
+    ${Object.entries(S.modules).map(([k, m]) => `<tr data-q="${esc((m.label + ' ' + k).toLowerCase())}"><td><b>${esc(m.label)}</b><div class="tiny faint">${k}</div></td><td>${toggle(m.on, `data-change="mod" data-k="${k}" aria-label="Enable ${esc(m.label)}"`)}</td>
       ${PORTAL_KEYS.map(p => `<td class="center">${p in m.portals ? toggle(!!m.portals[p], `data-change="modp" data-k="${k}" data-p="${p}" ${m.on ? '' : 'disabled'} aria-label="${esc(m.label)} in ${p}"`) : '<span class="faint">—</span>'}</td>`).join('')}</tr>`).join('')}
   </tbody></table></div>`)}
   <div class="notice">${icon('info', 18)}<div>Try it: switch off <b>Homework</b>, then open the Teacher, Student or Parent portal — the menu item is gone. Every change is written to the audit trail.</div></div>`;
@@ -140,11 +140,14 @@ function events() {
     const t = ui.evTab || 'events';
     const types = [...new Set(S.events.map(e => e.type))].sort();
     const f = ui.evType || '';
-    const list = S.events.filter(e => !f || e.type === f);
+    const m = ui.evMod || '';
+    const modSel = `<select class="input sm" style="width:auto" data-change="evMod"><option value="">All modules</option>${Object.entries(S.modules).map(([k, mo]) => `<option value="${esc(k)}" ${k === m ? 'selected' : ''}>${esc(mo.label)}</option>`).join('')}</select>`;
+    const list = S.events.filter(e => (!f || e.type === f) && (!m || moduleOf(e.type) === m));
+    const auditRows = S.audit.filter(a => !m || moduleOf(a.action) === m);
     return `${pageHead('Event bus & audit trail', 'Every domain action publishes an event; other modules subscribe and react. The audit trail is immutable and exportable.', tabs('evTab', [['events', 'Event stream'], ['audit', 'Audit trail'], ...(server.on ? [['server', 'Server log']] : [])], t))}
   ${t === 'server' ? serverLog() : ''}
-  ${t === 'server' ? '' : t === 'events' ? card(`${icon('zap', 18)} ${list.length} event(s)`, eventList(list.slice(0, 60)), `<select class="input sm" style="width:auto" data-change="evType"><option value="">All event types</option>${types.map(x => `<option ${x === f ? 'selected' : ''}>${x}</option>`).join('')}</select>`)
-        : card(`${icon('lock', 18)} Audit trail`, `<div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Who</th><th>Portal</th><th>Action</th><th>Detail</th><th>Device</th></tr></thead><tbody>${S.audit.slice(0, 80).map(a => `<tr><td class="mono tiny">${fdt(a.at)}</td><td>${esc(a.actor)}</td><td>${chip(a.portal)}</td><td><code>${esc(a.action)}</code></td><td class="small">${esc(a.detail)}</td><td class="tiny faint">${esc(a.device)}</td></tr>`).join('')}</tbody></table></div>`, `<button class="btn sm" data-act="exportAudit">${icon('download', 14)} Export CSV</button>`)}`;
+  ${t === 'server' ? '' : t === 'events' ? card(`${icon('zap', 18)} ${list.length} event(s)`, eventList(list.slice(0, 60)), `<div class="row" style="gap:8px;flex-wrap:wrap">${modSel}<select class="input sm" style="width:auto" data-change="evType"><option value="">All event types</option>${types.map(x => `<option ${x === f ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`)
+        : card(`${icon('lock', 18)} Audit trail`, `<div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Who</th><th>Portal</th><th>Action</th><th>Detail</th><th>Device</th></tr></thead><tbody>${auditRows.slice(0, 80).map(a => `<tr><td class="mono tiny">${fdt(a.at)}</td><td>${esc(a.actor)}</td><td>${chip(a.portal)}</td><td><code>${esc(a.action)}</code></td><td class="small">${esc(a.detail)}</td><td class="tiny faint">${esc(a.device)}</td></tr>`).join('')}</tbody></table></div>`, `<div class="row" style="gap:8px">${modSel}<button class="btn sm" data-act="exportAudit">${icon('download', 14)} Export CSV</button></div>`)}`;
 }
 /** Server-side audit: every action, who did it, from which address and device, and whether the hash chain is intact. */
 function serverLog() {
@@ -491,6 +494,9 @@ const portal = {
         createRole: fd => { const r = A.createRole(String(fd.name || ''), String(fd.portal || 'School')); if (!r)
             return toast('A role with that name already exists.', 'bad'); ui.role = r.id; closeModal(); toastEvent(r.ev, `Role “${fd.name}” created`); },
         evType: (d, el) => { ui.evType = el.value; ui.evTab = 'events'; rerender(); },
+        evMod: (d, el) => { ui.evMod = el.value; rerender(); },
+        ovMod: (d, el) => { ui.ovMod = el.value; rerender(); },
+        filterRows: (d, el) => { const q = el.value.trim().toLowerCase(); document.querySelectorAll(`#${d.target} tr`).forEach(tr => { tr.style.display = !q || tr.dataset.q?.includes(q) ? '' : 'none'; }); },
         exportAudit: () => downloadCSV('audit-trail.csv', [['When', 'Who', 'Portal', 'Action', 'Detail', 'Device'], ...S.audit.map(a => [new Date(a.at).toISOString(), a.actor, a.portal, a.action, a.detail, a.device])]),
     },
 };

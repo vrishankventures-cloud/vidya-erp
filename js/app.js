@@ -2,7 +2,7 @@
 //   #/                 sign-in for the active school (school-branded)
 //   #/schools          choose a school on this device
 //   #/<portal>/<view>  a school portal (admin, school, teacher, student, parent)
-//   #/platform/<view>  Vrishank Ventures console (onboard and manage schools)
+//   #/vidya/<view>     Vrishank Ventures platform console (separate from any school)
 import { verifyCard } from './exams.js';
 import './ops.js'; // registers the phase-2 modules before any school loads
 import { CERT_LABEL } from './ops.js';
@@ -128,6 +128,13 @@ function renderVerify(code) {
     const card = verifyCard(code);
     show(c && st ? { valid: true, school: SCHOOL.name, kind: CERT_LABEL[c.kind], no: c.no, student: st.name, className: classOfSection(st.sec)?.name ?? st.sec, issuedAt: c.issuedAt } : card.valid ? { ...card, school: SCHOOL.name } : { valid: false });
 }
+const VIDYA_PASSCODE = 'vrishank2026';
+const platformUnlocked = () => { try {
+    return sessionStorage.getItem('vidyaUnlocked') === '1';
+}
+catch {
+    return false;
+} };
 function render() {
     const r = route.portal;
     if (r === 'verify')
@@ -157,12 +164,18 @@ function render() {
         renderSchoolEntry(route.view);
         return;
     }
+    // The Vrishank Ventures platform lives on its own URL, kept apart from every school's super-admin.
+    if (r === 'platform') {
+        location.hash = `#/vidya${route.view ? '/' + route.view : ''}`;
+        return;
+    }
+    const isVidya = r === 'vidya';
     if (server.on) {
         const u = server.user;
         document.documentElement.dataset.portal = 'login';
         if (!u) {
             setBranding(true);
-            root.innerHTML = serverSignInView(r === 'platform' ? 'platform' : undefined);
+            root.innerHTML = serverSignInView(isVidya ? 'platform' : undefined);
             return;
         }
         if (u.mustChangePassword) {
@@ -178,15 +191,24 @@ function render() {
             return;
         }
         const home = portalOf(u, u.kind === 'platform' ? null : S);
-        if (r !== home) {
-            location.hash = `#/${home}`;
+        const homeUrl = home === 'platform' ? 'vidya' : home;
+        if (r !== home && r !== homeUrl) {
+            location.hash = `#/${homeUrl}`;
             return;
         }
         if (home === 'platform')
             return renderConsole();
     }
-    if (r === 'platform')
+    if (isVidya) {
+        closeModal();
+        document.documentElement.dataset.portal = 'login';
+        setBranding(true);
+        if (!platformUnlocked()) {
+            root.innerHTML = platformGateView();
+            return;
+        }
         return renderConsole();
+    }
     if (r === 'schools') {
         setBranding(false);
         document.documentElement.dataset.portal = 'login';
@@ -242,7 +264,7 @@ function renderConsole() {
         body = errorCard(err);
     }
     root.innerHTML = shell({
-        base: 'platform', nav: consoleNav, cur: cur.id, counts: {}, body, title: cur.label, subtitle: VENDOR.name,
+        base: 'vidya', nav: consoleNav, cur: cur.id, counts: {}, body, title: cur.label, subtitle: VENDOR.name,
         brand: vendorLockup(), mobileBrand: vendorLockup(28), section: 'Platform console',
         user: `<div class="user-card">${avatar('Platform Admin', 32)}<div class="grow"><b>Platform Admin</b><span>${esc(VENDOR.name)}</span></div><a class="icon-btn" href="#/schools" title="Exit console" aria-label="Exit console">${icon('logout', 16)}</a></div>`,
         actions: `${themeBtn()}<a class="icon-btn only-sm" href="#/schools" aria-label="Exit console">${icon('logout', 18)}</a>`,
@@ -332,7 +354,7 @@ function schoolsView() {
         ${schoolMark(t, 40)}<span class="grow"><b style="display:block;font-size:15px;line-height:20px;font-weight:650">${esc(t.name)}</b><span class="small muted">${esc(t.city)}, ${esc(t.state)} · ${esc(t.board)}</span></span>
         ${t.status === 'active' ? '' : chip(t.status === 'trial' ? 'Trial' : 'Suspended', t.status === 'trial' ? 'info' : 'bad')}${icon('chev', 16)}</button>`).join('')}
     </section>
-    <footer class="login-foot"><div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn sm primary" href="#/signup">${icon('plus', 14)} Sign up your school</a><a class="btn sm" href="#/platform">${icon('layers', 14)} Platform console</a></div></footer>
+    <footer class="login-foot"><a class="btn sm primary" href="#/signup">${icon('plus', 14)} Sign up your school</a></footer>
   </div></div>`;
 }
 function suspendedView() {
@@ -456,6 +478,15 @@ function joinView(slug) {
       <button class="btn primary block">Verify &amp; create login</button>
     </form>
     <footer class="login-foot"><span class="powered">Already have a login? <a href="#/s/${esc(slug)}">Sign in</a></span></footer>
+  </div></div>`;
+}
+function platformGateView() {
+    return `<div class="login"><div class="login-wrap" style="width:min(400px,100%)">
+    <header class="login-head"><a class="btn ghost sm" href="#/schools">${icon('chevL', 14)} Back to schools</a>${themeBtn()}</header>
+    <section class="login-intro"><span class="mark" style="width:44px;height:44px;display:grid;place-items:center">${icon('layers', 22)}</span><h1 style="margin-top:12px">Vrishank Ventures platform</h1><p class="muted">The console that manages every school on Vidya ERP \u2014 kept separate from the schools\u2019 own sign-in.</p></section>
+    <form class="card stack" data-form="vidyaGate">${pwField('Platform passcode', 'passcode', 'off')}
+      <button class="btn primary block">Enter console</button>
+      <p class="tiny faint" style="margin:0">Demo gate. In server mode this is a real platform sign-in.</p></form>
   </div></div>`;
 }
 const tabsHtml = (cur) => `<div class="tabs"><button class="tab ${cur === 'pw' ? 'active' : ''}" data-act="ui" data-k="signInMode" data-v="pw">Password</button><button class="tab ${cur === 'otp' ? 'active' : ''}" data-act="ui" data-k="signInMode" data-v="otp">One-time code</button></div>`;
@@ -637,6 +668,16 @@ const GLOBAL = {
         el.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
         el.innerHTML = icon(show ? 'eyeOff' : 'eye', 18);
     },
+    vidyaGate: (fd) => {
+        if (String(fd.passcode ?? '').trim() !== VIDYA_PASSCODE)
+            return toast('Incorrect passcode.', 'bad');
+        try {
+            sessionStorage.setItem('vidyaUnlocked', '1');
+        }
+        catch { /* ignore */ }
+        location.hash = '#/vidya';
+        render();
+    },
     signup: async (fd) => {
         const s = (k) => String(fd[k] ?? '').trim();
         if (!s('name') || !s('city') || !s('state') || !s('adminName') || !s('adminEmail'))
@@ -658,7 +699,7 @@ const GLOBAL = {
         }
         if (P.tenants.some(t => t.name.toLowerCase() === s('name').toLowerCase()))
             return toast('A school with this name already exists.', 'bad');
-        const t = onboard({ name: s('name'), short: s('short'), city: s('city'), state: s('state'), board: s('board') || 'CBSE', org: '', affiliation: '', udise: '', logo: '', plan: 'growth', seats: 300, trial: true, adminName: s('adminName'), adminEmail: s('adminEmail'), adminPhone: s('adminPhone'), modules: [], sample: true });
+        const t = onboard({ name: s('name'), short: s('short'), city: s('city'), state: s('state'), board: s('board') || 'CBSE', org: '', affiliation: '', udise: '', logo: '', plan: 'growth', seats: 300, trial: true, adminName: s('adminName'), adminEmail: s('adminEmail'), adminPhone: s('adminPhone'), modules: [], sample: false });
         setActive(t.tenantId);
         load(t);
         toast(`${t.name} created — explore your new school`, 'ok');

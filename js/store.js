@@ -649,6 +649,39 @@ export function computeSlip(st, month) {
     return { staffId: st.id, month, wd, paid: wd - lop, lop, late, subs, earnings: e, deductions: d, gross: Math.round(gross), ded, net: Math.round(gross - ded), wageRatio: Math.round(wages / total * 100), employerPf: pf, };
 }
 // ---------- event bus ----------
+/** Best-guess module an event type or audit action belongs to, for the module filter. '' = unclassified. */
+export function moduleOf(typeOrAction) {
+    const t = (typeOrAction || '').toLowerCase();
+    if (/punch|attendance|regularis/.test(t))
+        return 'attendance';
+    if (/leave|payroll|reimburse|salary|loan|claim|exit|hire|payslip|hrms/.test(t))
+        return 'hrms';
+    if (/fee|payment|receipt|concession|refund|invoice|collection|voucher|ledger/.test(t))
+        return 'fees';
+    if (/mark|exam|result|remark|grade|admit ?card|reportcard|report card|promot/.test(t))
+        return 'exams';
+    if (/homework|lesson|syllab|coverage/.test(t))
+        return 'homework';
+    if (/timetable|substitut|\bperiod|bell|academic|calendar/.test(t))
+        return 'academics';
+    if (/admission|enquiry|enrol|offer|applicant|studentadmitted|student created|profilechange|record change/.test(t))
+        return 'admissions';
+    if (/certificate|transfer|bonafide|\btc\b/.test(t))
+        return 'certificates';
+    if (/circular|message|grievance|survey|broadcast|communicat/.test(t))
+        return 'communication';
+    if (/\bptm\b|parent.teacher meeting/.test(t))
+        return 'ptm';
+    if (/transport|\bbus|route|vehicle|boarded|\bgps|fuel/.test(t))
+        return 'transport';
+    if (/librar|\bbook|\bloan|catalogue|isbn/.test(t))
+        return 'library';
+    if (/inventory|purchase|asset|stock|store|reorder/.test(t))
+        return 'inventory';
+    if (/hostel|outpass|roll ?call|boarder|\broom/.test(t))
+        return 'hostel';
+    return '';
+}
 export function emit(type, summary, effects = []) {
     const ev = { id: uid('ev'), at: Date.now(), type, actor: actorName(), portal: S.session?.portal || 'system', summary, effects };
     S.events.unshift(ev);
