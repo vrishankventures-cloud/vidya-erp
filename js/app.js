@@ -16,7 +16,7 @@ import { renderApply, renderTrack } from './portals/publicadm.js';
 import { emergencyBanner, comActions } from './portals/comui.js';
 import { load, S, commit, subscribe, USERS, SCHOOL, AY, A, resetDemo, me, currentUser, can, holdersOfRole, STAFF_PORTALS, useState, classOfSection } from './store.js';
 import { loadPlatform, onPlatformChange, activeTenant, setActive, P, VENDOR, setPlatformState, onboard } from './platform.js';
-import { server, detectServer, fetchMe, fetchPlatform, loadSchool, routeActionsToServer, openStream, portalOf, login as apiLogin, signupSchool, requestOtp, verifyOtp, logout as apiLogout, changePassword, errMsg, verifyCode, mfaVerify, mfaSetup, mfaEnable, mfaDisable, flushPunches } from './api.js';
+import { server, detectServer, fetchMe, fetchPlatform, loadSchool, routeActionsToServer, openStream, portalOf, login as apiLogin, signupSchool, signupUser, requestOtp, verifyOtp, logout as apiLogout, changePassword, errMsg, verifyCode, mfaVerify, mfaSetup, mfaEnable, mfaDisable, flushPunches } from './api.js';
 import { ask, ui, hooks, icon, esc, avatar, ago, toast, openModal, closeModal, modalHead, chip, pwField } from './ui.js';
 import { schoolLockup, schoolMark, vendorLockup } from './brand.js';
 import { consoleNav, consoleActions } from './vendor/console.js';
@@ -150,6 +150,10 @@ function render() {
         return;
     }
     if (r === 's') {
+        if (route.rest[0] === 'join') {
+            renderJoin(route.view);
+            return;
+        }
         renderSchoolEntry(route.view);
         return;
     }
@@ -290,7 +294,7 @@ function signInView() {
       ${schoolLockup(SCHOOL, { size: 56, cls: 'lg' })}
       <div class="school-meta">${esc(SCHOOL.city)}${SCHOOL.state ? ', ' + esc(SCHOOL.state) : ''} · ${esc(boardById(SCHOOL.board).short)} · AY ${AY}${t.status === 'trial' ? ` · ${chip('Trial', 'info')}` : ''}</div>
     </section>
-    <section><h1 style="font-size:16px;line-height:24px;margin-bottom:12px">Sign in to your portal</h1>
+    <section><div class="row between" style="margin-bottom:12px;align-items:baseline"><h1 style="font-size:16px;line-height:24px;margin:0">Sign in to your portal</h1><a class="small" href="#/s/${t.tenantId}/join">New parent or student?</a></div>
     <div class="portal-list">
       ${signInRows().map(r => `
         <button class="portal-row" data-act="login" data-p="${r.portal}" ${r.userId ? `data-u="${r.userId}"` : ''} ${r.disabled ? 'disabled' : ''}>
@@ -356,7 +360,7 @@ function serverSignInView(ctx) {
         : `<form class="card stack" data-form="srvLogin"><label class="field">Login<input class="input" name="login" autocomplete="username" required autofocus></label>
           ${pwField('Password', 'password', 'current-password')}
           <button class="btn primary block">Sign in</button></form>`}`}
-    <footer class="login-foot"><span class="powered"><b>Vidya ERP</b> by ${esc(VENDOR.name)}</span>${platform ? `<a class="btn sm" href="#/signup">${icon('plus', 14)} Sign up your school</a>` : ''}</footer>
+    <footer class="login-foot"><span class="powered"><b>Vidya ERP</b> by ${esc(VENDOR.name)}</span>${platform ? `<a class="btn sm" href="#/signup">${icon('plus', 14)} Sign up your school</a>` : ctx ? `<a class="btn sm" href="#/s/${esc(ctx)}/join">${icon('plus', 14)} New parent or student?</a>` : ''}</footer>
   </div></div>`;
 }
 // School entry URL (#/s/<slug>): select that school, then show its sign-in.
@@ -410,6 +414,48 @@ function signupView() {
       <button class="btn primary block">Create school &amp; start trial</button>
     </form>
     <footer class="login-foot"><span class="powered">Already have an account? <a href="#/">Sign in</a></span></footer>
+  </div></div>`;
+}
+// Parent/student self-registration (#/s/<slug>/join): verified by admission number + registered mobile.
+function renderJoin(slug) {
+    closeModal();
+    document.documentElement.dataset.portal = 'login';
+    if (server.on) {
+        if (server.user) {
+            location.hash = `#/${portalOf(server.user, server.user.kind === 'platform' ? null : S)}`;
+            return;
+        }
+        setBranding(true);
+        root.innerHTML = joinView(slug);
+        return;
+    }
+    const t = P.tenants.find(x => x.tenantId === slug);
+    if (!t) {
+        toast('That school link is not valid.', 'bad');
+        location.hash = '#/schools';
+        return;
+    }
+    if (activeTenant().tenantId !== t.tenantId) {
+        setActive(t.tenantId);
+        load(t);
+    }
+    setBranding(false);
+    root.innerHTML = joinView(slug);
+}
+function joinView(slug) {
+    const name = server.on ? slug : (P.tenants.find(x => x.tenantId === slug)?.name ?? SCHOOL.name);
+    return `<div class="login"><div class="login-wrap" style="width:min(440px,100%)">
+    <header class="login-head"><a class="btn ghost sm" href="#/s/${esc(slug)}">${icon('chevL', 14)} Back</a>${themeBtn()}</header>
+    <section class="login-intro"><h1>Create your login</h1><p class="muted">For parents and students of ${esc(name)}. We match your child’s admission number against the school’s records.</p></section>
+    <form class="card stack" data-form="join" autocomplete="off"><input type="hidden" name="school" value="${esc(slug)}">
+      <label class="field">I am a<select class="input" name="role"><option value="parent">Parent / guardian</option><option value="student">Student</option></select></label>
+      <label class="field">Admission number<input class="input" name="adm" required autofocus placeholder="e.g. GPS/2024/0101"></label>
+      <label class="field">Registered mobile<input class="input" name="mobile" inputmode="tel" autocomplete="tel" required placeholder="The number the school has on record"></label>
+      ${pwField('Choose a password', 'password', 'new-password', 'required minlength="8"')}
+      <p class="tiny faint" style="margin:0">We verify the mobile number against the school’s records. If it doesn’t match, contact the school office.</p>
+      <button class="btn primary block">Verify &amp; create login</button>
+    </form>
+    <footer class="login-foot"><span class="powered">Already have a login? <a href="#/s/${esc(slug)}">Sign in</a></span></footer>
   </div></div>`;
 }
 const tabsHtml = (cur) => `<div class="tabs"><button class="tab ${cur === 'pw' ? 'active' : ''}" data-act="ui" data-k="signInMode" data-v="pw">Password</button><button class="tab ${cur === 'otp' ? 'active' : ''}" data-act="ui" data-k="signInMode" data-v="otp">One-time code</button></div>`;
@@ -617,6 +663,37 @@ const GLOBAL = {
         load(t);
         toast(`${t.name} created — explore your new school`, 'ok');
         location.hash = `#/s/${t.tenantId}`;
+    },
+    join: async (fd) => {
+        const s = (k) => String(fd[k] ?? '').trim();
+        const role = s('role') === 'student' ? 'student' : 'parent';
+        const adm = s('adm');
+        const mobile = s('mobile').replace(/\D/g, '').slice(-10);
+        const pw = s('password');
+        if (!adm || mobile.length < 10)
+            return toast('Enter the admission number and the registered mobile.', 'bad');
+        if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw))
+            return toast('Password: at least 8 characters, with letters and a number.', 'bad');
+        if (server.on) {
+            try {
+                const r = await signupUser({ school: s('school'), role, adm, mobile, password: pw });
+                toast(`Welcome, ${r.user.name}`, 'ok');
+                location.hash = '#/';
+                location.reload();
+            }
+            catch (e) {
+                return toast(esc(errMsg(e)), 'bad');
+            }
+            return;
+        }
+        const stu = S.students.find(x => !x.left && x.adm.trim().toLowerCase() === adm.toLowerCase());
+        if (!stu || String(stu.guardian?.phone ?? '').replace(/\D/g, '').slice(-10) !== mobile)
+            return toast('We couldn’t match those details. Check the admission number and registered mobile.', 'bad');
+        Object.keys(ui).forEach(k => delete ui[k]);
+        S.session = { portal: role, at: Date.now(), userId: role === 'parent' ? stu.parentId : stu.id };
+        commit();
+        toast(`Verified — welcome, ${esc(role === 'parent' ? (stu.guardian?.name || 'parent') : stu.name)}`, 'ok');
+        location.hash = `#/${role}`;
     },
     notifs: () => notifPanel(),
     close: (_d, el) => { closeModal(); const href = el.getAttribute('href'); if (el.tagName === 'A' && href)
