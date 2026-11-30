@@ -56,6 +56,30 @@ function modules() {
   </tbody></table></div>`)}
   <div class="notice">${icon('info', 18)}<div>Try it: switch off <b>Homework</b>, then open the Teacher, Student or Parent portal — the menu item is gone. Every change is written to the audit trail.</div></div>`;
 }
+function faculty() {
+    const staffRoles = S.roles.filter(r => STAFF_PORTALS[r.portal]);
+    const list = S.staff.filter(s => !s.left);
+    const roleName = (id) => S.roles.find(r => r.id === id)?.name;
+    return `${pageHead('Faculty', 'Onboard this school’s teaching and non-teaching staff. Each school keeps its own staff register — people are never shared across schools or branches.')}
+  <div class="grid g-side">
+    ${card(`${icon('users', 18)} Staff register (${list.length})`, list.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Name</th><th class="hide-sm">Designation</th><th class="hide-sm">Department</th><th>Role</th><th>Police</th></tr></thead><tbody>${list.map(s => `<tr><td><b class="small">${esc(s.name)}</b><div class="tiny faint">${esc(s.type)}${s.phone ? ' · ' + esc(s.phone) : ''}</div></td><td class="small hide-sm">${esc(s.desig)}</td><td class="small hide-sm">${esc(s.dept)}</td><td>${roleName(s.role) ? chip(esc(roleName(s.role))) : '<span class="tiny faint">—</span>'}</td><td>${s.police === 'Verified' ? chip('Verified', 'ok') : chip('Pending', 'warn')}</td></tr>`).join('')}</tbody></table></div>` : empty('No faculty yet — add your first staff member', 'users'))}
+    ${card(`${icon('plus', 18)} Add faculty`, `<form class="stack" data-form="addFaculty">
+      <label class="field">Full name<input class="input" name="name" required autocomplete="off"></label>
+      <div class="form-grid">
+        <label class="field">Designation<input class="input" name="desig" placeholder="e.g. TGT Mathematics" required></label>
+        <label class="field">Department<input class="input" name="dept" placeholder="e.g. Academics" required></label>
+        <label class="field">Type<select class="input" name="type"><option>Teaching</option><option>Non-teaching</option></select></label>
+        <label class="field">Gender<select class="input" name="gender"><option value="">—</option><option value="M">Male</option><option value="F">Female</option></select></label>
+        <label class="field">Mobile<input class="input" name="phone" inputmode="tel"></label>
+        <label class="field">Qualification<input class="input" name="qual" placeholder="e.g. M.Sc, B.Ed"></label>
+        <label class="field">Monthly basic (₹)<input class="input" type="number" name="basic" min="0" value="40000"></label>
+        <label class="field">Portal role<select class="input" name="roleId"><option value="">No sign-in role yet</option>${staffRoles.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select></label>
+      </div>
+      <button class="btn primary" style="width:max-content">${icon('check', 16)} Onboard faculty</button>
+      <p class="tiny faint" style="margin:0">Creates the staff record in this school only. Assign or change the portal role any time under Roles &amp; access.</p>
+    </form>`)}
+  </div>`;
+}
 function roles() {
     const rid = ui.role || S.roles[0].id;
     const r = S.roles.find(x => x.id === rid) || S.roles[0];
@@ -322,6 +346,7 @@ const portal = {
         { id: 'compliance', label: 'Compliance', icon: 'shield', view: compliance, group: 'Configuration' },
         { id: 'academic', label: 'Academic set-up', icon: 'calendar', view: () => academicSetup(), group: 'Configuration' },
         { id: 'feestructure', label: 'Fee structure', icon: 'rupee', view: () => feeStructureView(), group: 'Configuration' },
+        { id: 'faculty', label: 'Faculty', icon: 'users', view: faculty, group: 'People' },
         { id: 'import', label: 'Data import', icon: 'install', view: () => dataImport(), group: 'People' },
         { id: 'exports', label: 'Government exports', icon: 'download', view: govExports, group: 'Configuration' },
         { id: 'channels', label: 'Channels & templates', icon: 'send', view: () => channelsAdmin(), group: 'People' },
@@ -494,6 +519,9 @@ const portal = {
         createRole: fd => { const r = A.createRole(String(fd.name || ''), String(fd.portal || 'School')); if (!r)
             return toast('A role with that name already exists.', 'bad'); ui.role = r.id; closeModal(); toastEvent(r.ev, `Role “${fd.name}” created`); },
         evType: (d, el) => { ui.evType = el.value; ui.evTab = 'events'; rerender(); },
+        addFaculty: (fd) => { const r = A.addStaff({ name: fd.name, desig: fd.desig, dept: fd.dept, type: fd.type === 'Non-teaching' ? 'Non-teaching' : 'Teaching', phone: fd.phone, qual: fd.qual, gender: fd.gender === 'M' ? 'M' : fd.gender === 'F' ? 'F' : undefined, basic: Number(fd.basic) || undefined, roleId: fd.roleId || undefined }); if (r.error)
+            return toast(r.error, 'bad'); if (r.ev)
+            toastEvent(r.ev); rerender(); },
         evMod: (d, el) => { ui.evMod = el.value; rerender(); },
         ovMod: (d, el) => { ui.ovMod = el.value; rerender(); },
         filterRows: (d, el) => { const q = el.value.trim().toLowerCase(); document.querySelectorAll(`#${d.target} tr`).forEach(tr => { tr.style.display = !q || tr.dataset.q?.includes(q) ? '' : 'none'; }); },

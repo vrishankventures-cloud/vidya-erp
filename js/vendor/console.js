@@ -94,7 +94,6 @@ function onboardView() {
           <div class="form-grid"><label class="field">Licensed seats<input class="input" type="number" name="seats" min="1" max="50000" value="500" required data-input="obPrice"></label>
             <label class="field">Start<select class="input" name="start"><option value="trial">30-day free trial</option><option value="active">Active subscription</option></select></label></div>
           <div class="field">Modules<div class="check-grid" id="obModules">${moduleChecks(plan('growth').modules)}</div></div>
-          <label class="field">Starting data<select class="input" name="sample"><option value="no">Empty school — the admin imports students and staff (recommended)</option><option value="yes">Sample data — classes, staff and students to explore</option></select></label>
         </div></section>
     </div>
     <div class="modal-foot" style="border-top:1px solid var(--line);padding-top:20px"><a class="btn ghost" href="#/vidya/schools">Cancel</a><button class="btn primary" type="submit">${icon('check', 16)} Onboard school</button></div>
@@ -363,7 +362,7 @@ export const consoleActions = {
         const input = {
             name: s('name'), short: s('short'), city: s('city'), state: s('state'), board: s('board'), org: s('org'), affiliation: s('affiliation'), udise: s('udise'),
             logo: ui.obLogo || '', plan: s('plan') || 'growth', seats: Number(s('seats')) || 1, trial: s('start') === 'trial',
-            adminName: s('adminName'), adminEmail: s('adminEmail'), adminPhone: s('adminPhone'), modules: asList(fd.modules), sample: s('sample') !== 'no', schoolType: s('schoolType'), priceOverride: Number(s('priceOverride')) || undefined,
+            adminName: s('adminName'), adminEmail: s('adminEmail'), adminPhone: s('adminPhone'), modules: asList(fd.modules), sample: false, schoolType: s('schoolType'), priceOverride: Number(s('priceOverride')) || undefined,
         };
         let t;
         let creds = null;

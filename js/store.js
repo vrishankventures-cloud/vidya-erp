@@ -1533,6 +1533,35 @@ export const A = {
         return { ev };
     },
     // ---------- classes & sections (school admin) ----------
+    /** Onboard a faculty/staff member into this school only (each school keeps its own staff register). */
+    addStaff(i) {
+        const name = (i.name || '').trim();
+        if (!name)
+            return { error: 'Enter the faculty member’s name.' };
+        if (S.staff.some(s => !s.left && s.name.toLowerCase() === name.toLowerCase()))
+            return { error: 'A staff member with this name already exists in this school.' };
+        const basic = Math.max(0, Math.round(i.basic || 40000));
+        const id = uid('stf');
+        const st = {
+            id, name, desig: (i.desig || 'Teacher').trim(), dept: (i.dept || 'Academics').trim(), subjects: [],
+            basic, da: Math.round(basic * .1), hra: Math.round(basic * .4), special: Math.round(basic * .2),
+            qual: i.qual?.trim() || undefined, phone: (i.phone || '').trim(), joined: todayISO(),
+            leave: { CL: { bal: 12, total: 12 }, SL: { bal: 10, total: 10 }, EL: { bal: 15, total: 15 } },
+            police: 'Pending', pocso: false, type: i.type === 'Non-teaching' ? 'Non-teaching' : 'Teaching', uan: '', regime: 'New', gender: i.gender,
+        };
+        S.staff.push(st);
+        let roleName = '';
+        if (i.roleId) {
+            const r = S.roles.find(x => x.id === i.roleId);
+            if (r) {
+                st.role = r.id;
+                roleName = r.name;
+            }
+        }
+        const ev = emit('StaffOnboarded', `${name} · ${st.desig}${roleName ? ` · ${roleName}` : ''}`, ['Added to this school’s staff register', roleName ? `Holds the ${roleName} role and can sign in to their portal` : 'No sign-in role yet — assign one under Roles & access', 'Police verification pending', 'If they sign in, create their login under Users & logins']);
+        commit();
+        return { ev, id };
+    },
     addClass(i) {
         const std = i.stdId ? STANDARD_CLASSES.find(c => c.id === i.stdId) : undefined;
         if (std && S.classes.some(c => c.id === std.id))
