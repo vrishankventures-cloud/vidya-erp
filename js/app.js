@@ -16,7 +16,7 @@ import { renderApply, renderTrack } from './portals/publicadm.js';
 import { emergencyBanner, comActions } from './portals/comui.js';
 import { load, S, commit, subscribe, USERS, SCHOOL, AY, A, resetDemo, me, currentUser, can, holdersOfRole, STAFF_PORTALS, useState, classOfSection } from './store.js';
 import { loadPlatform, onPlatformChange, activeTenant, setActive, P, VENDOR, setPlatformState, onboard } from './platform.js';
-import { server, detectServer, fetchMe, fetchPlatform, loadSchool, routeActionsToServer, openStream, portalOf, login as apiLogin, signupSchool, signupUser, requestOtp, verifyOtp, logout as apiLogout, changePassword, errMsg, verifyCode, mfaVerify, mfaSetup, mfaEnable, mfaDisable, flushPunches } from './api.js';
+import { server, detectServer, fetchMe, fetchPlatform, loadSchool, routeActionsToServer, openStream, portalOf, login as apiLogin, signupSchool, signupUser, requestOtp, verifyOtp, logout as apiLogout, changePassword, errMsg, verifyCode, verifyIdCard, mfaVerify, mfaSetup, mfaEnable, mfaDisable, flushPunches } from './api.js';
 import { ask, ui, hooks, icon, esc, avatar, ago, toast, openModal, closeModal, modalHead, chip, pwField } from './ui.js';
 import { schoolLockup, schoolMark, vendorLockup } from './brand.js';
 import { consoleNav, consoleActions } from './vendor/console.js';
@@ -136,10 +136,45 @@ const platformUnlocked = () => { try {
 catch {
     return false;
 } };
+function renderIdCardVerify(token) {
+    closeModal();
+    document.documentElement.dataset.portal = 'login';
+    setBranding(false);
+    const shell = (body) => `<div class="login"><div class="login-card stack" style="max-width:440px">${body}<a class="btn ghost sm" href="#/" style="width:max-content">${icon('chevL', 14)} Back</a></div></div>`;
+    const show = (r) => {
+        root.innerHTML = shell(r.error ? `<span class="chip warn" style="width:max-content">${icon('clock', 14)} Try again</span><h1 style="margin:0">Couldn\u2019t check right now</h1><p class="small muted" style="margin:0">${esc(r.error)}</p>`
+            : r.valid
+                ? `<span class="chip ok" style="width:max-content">${icon('checkCircle', 14)} Genuine ID card</span><h1 style="margin:0">${esc(r.name ?? '')}</h1>
+        <dl class="kv"><dt>Card</dt><dd>${esc(r.kind ?? '')}</dd><dt>${r.kind && r.kind.startsWith('Student') ? 'Class' : 'Role'}</dt><dd>${esc(r.role ?? '\u2014')}</dd><dt>ID number</dt><dd class="mono">${esc(r.idNo ?? '')}</dd><dt>School</dt><dd>${esc(r.school ?? '')}${r.city ? ', ' + esc(r.city) : ''}</dd><dt>Valid for</dt><dd>${esc(r.validTill ?? '')}</dd></dl><p class="tiny faint" style="margin:0">This confirms the person holds a current card issued by the school. No contact details are shown here.</p>`
+                : `<span class="chip bad" style="width:max-content">${icon('x', 14)} Not found</span><h1 style="margin:0">No ID card matches this code</h1><p class="small muted" style="margin:0">The card may have been reissued or is from a different school\u2019s system. Contact the school office.</p>`);
+    };
+    root.innerHTML = shell('<p class="muted">Checking\u2026</p>');
+    if (server.on) {
+        verifyIdCard(token).then(show, e => show({ valid: false, error: errMsg(e) }));
+        return;
+    }
+    // on-device demo: decode and read local records when this school is the one loaded
+    try {
+        const [tenant, kind, id] = atob(token.replace(/-/g, '+').replace(/_/g, '/')).split('|');
+        if (SCHOOL.tenantId !== tenant)
+            return show({ valid: false });
+        if (kind === 'staff') {
+            const st = S.staff.find(x => x.id === id && !x.left);
+            return show(st ? { valid: true, school: SCHOOL.name, city: SCHOOL.city, kind: 'Staff identity card', name: st.name, role: st.desig, idNo: id.replace(/^stf_/, '').slice(0, 8).toUpperCase(), validTill: `AY ${AY}` } : { valid: false });
+        }
+        const s = S.students.find(x => x.id === id && !x.left);
+        return show(s ? { valid: true, school: SCHOOL.name, city: SCHOOL.city, kind: 'Student identity card', name: s.name, role: `Class ${s.sec}`, idNo: s.adm, validTill: `AY ${AY}` } : { valid: false });
+    }
+    catch {
+        show({ valid: false });
+    }
+}
 function render() {
     const r = route.portal;
     if (r === 'verify')
         return renderVerify(route.view);
+    if (r === 'idcard')
+        return renderIdCardVerify(route.view);
     if (r === 'apply' || r === 'track') {
         closeModal();
         document.documentElement.dataset.portal = 'login';

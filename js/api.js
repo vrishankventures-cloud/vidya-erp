@@ -239,6 +239,7 @@ export const createFaculty = (input, createLogin, email) => api('/api/school/fac
 export const resetAccount = (id) => api(`/api/school/users/${id}/reset`, {});
 export const setAccountActive = (id, active) => api(`/api/school/users/${id}`, { active }, 'PATCH');
 export const verifyCode = (code) => api(`/api/verify/${encodeURIComponent(code)}`);
+export const verifyIdCard = (token) => api(`/api/verify/idcard/${encodeURIComponent(token)}`);
 export const serverAudit = () => api('/api/school/audit');
 export const listOutbox = () => api('/api/school/outbox');
 // ---------- this phone: device ID and offline punches ----------
