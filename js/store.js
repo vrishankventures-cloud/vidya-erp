@@ -1541,7 +1541,8 @@ export const A = {
         if (S.staff.some(s => !s.left && s.name.toLowerCase() === name.toLowerCase()))
             return { error: 'A staff member with this name already exists in this school.' };
         const basic = Math.max(0, Math.round(i.basic || 40000));
-        const id = uid('stf');
+        // the caller may supply the id so the client and server agree on it (needed to link a login)
+        const id = i.id && !S.staff.some(s => s.id === i.id) ? i.id : uid('stf');
         const st = {
             id, name, desig: (i.desig || 'Teacher').trim(), dept: (i.dept || 'Academics').trim(), subjects: [],
             basic, da: Math.round(basic * .1), hra: Math.round(basic * .4), special: Math.round(basic * .2),

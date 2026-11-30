@@ -11,7 +11,7 @@ import { feeStructureView, feeActions } from './feeui.js';
 import { workflowCentre, approvalActions } from './approvals.js';
 import { channelsAdmin, comActions } from './comui.js';
 import { academicSetup, acadActions } from './acadui.js';
-import { serverAudit, server, listAccounts, createAccount, resetAccount, setAccountActive, listOutbox, errMsg } from '../api.js';
+import { serverAudit, server, listAccounts, createAccount, createFaculty, resetAccount, setAccountActive, listOutbox, errMsg } from '../api.js';
 const PORTAL_KEYS = ['school', 'teacher', 'student', 'parent'];
 const ACTIONS = ['view', 'create', 'edit', 'approve', 'export'];
 function overview() {
@@ -74,7 +74,9 @@ function faculty() {
         <label class="field">Qualification<input class="input" name="qual" placeholder="e.g. M.Sc, B.Ed"></label>
         <label class="field">Monthly basic (₹)<input class="input" type="number" name="basic" min="0" value="40000"></label>
         <label class="field">Portal role<select class="input" name="roleId"><option value="">No sign-in role yet</option>${staffRoles.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select></label>
+        ${server.on ? `<label class="field">Email (for the login)<input class="input" type="email" name="email" placeholder="Optional — the login is emailed if set"></label>` : ''}
       </div>
+      ${server.on ? `<label class="check-row"><input type="checkbox" class="check" name="makeLogin" checked> Create their sign-in login now — a temporary password is shown once</label>` : '<p class="tiny faint" style="margin:0">Demo mode: sign-in is passwordless, so no login is created. On the server, a login can be created here in the same step.</p>'}
       <button class="btn primary" style="width:max-content">${icon('check', 16)} Onboard faculty</button>
       <p class="tiny faint" style="margin:0">Creates the staff record in this school only. Assign or change the portal role any time under Roles &amp; access.</p>
     </form>`)}
@@ -519,9 +521,30 @@ const portal = {
         createRole: fd => { const r = A.createRole(String(fd.name || ''), String(fd.portal || 'School')); if (!r)
             return toast('A role with that name already exists.', 'bad'); ui.role = r.id; closeModal(); toastEvent(r.ev, `Role “${fd.name}” created`); },
         evType: (d, el) => { ui.evType = el.value; ui.evTab = 'events'; rerender(); },
-        addFaculty: (fd) => { const r = A.addStaff({ name: fd.name, desig: fd.desig, dept: fd.dept, type: fd.type === 'Non-teaching' ? 'Non-teaching' : 'Teaching', phone: fd.phone, qual: fd.qual, gender: fd.gender === 'M' ? 'M' : fd.gender === 'F' ? 'F' : undefined, basic: Number(fd.basic) || undefined, roleId: fd.roleId || undefined }); if (r.error)
-            return toast(r.error, 'bad'); if (r.ev)
-            toastEvent(r.ev); rerender(); },
+        addFaculty: async (fd) => {
+            const input = { name: fd.name, desig: fd.desig, dept: fd.dept, type: (fd.type === 'Non-teaching' ? 'Non-teaching' : 'Teaching'), phone: fd.phone, qual: fd.qual, gender: (fd.gender === 'M' ? 'M' : fd.gender === 'F' ? 'F' : undefined), basic: Number(fd.basic) || undefined, roleId: fd.roleId || undefined };
+            if (!String(input.name || '').trim())
+                return toast('Enter the faculty member\u2019s name.', 'bad');
+            if (server.on) {
+                try {
+                    const r = await createFaculty(input, fd.makeLogin === 'on', fd.email || undefined);
+                    if (r.login)
+                        openModal(`${modalHead('Faculty onboarded', esc(input.name))}<div class="list"><div class="item"><span class="item-ic ${r.tempPassword ? 'warn' : 'ok'}">${icon('lock', 16)}</span><div class="grow small">Login <code>${esc(r.login)}</code>${r.tempPassword ? ` \u00b7 temporary password <code>${esc(r.tempPassword)}</code><div class="tiny faint">Shown once. They choose a new password at first sign-in.</div>` : `<div class="tiny faint">They sign in with the one-time code sent to their mobile.</div>`}</div></div></div><div class="modal-foot"><button class="btn primary" data-act="close">Done</button></div>`);
+                    else
+                        toast('Faculty onboarded.', 'ok');
+                }
+                catch (e) {
+                    return toast(esc(errMsg(e)), 'bad');
+                }
+                return;
+            }
+            const r = A.addStaff(input);
+            if (r.error)
+                return toast(r.error, 'bad');
+            if (r.ev)
+                toastEvent(r.ev);
+            rerender();
+        },
         evMod: (d, el) => { ui.evMod = el.value; rerender(); },
         ovMod: (d, el) => { ui.ovMod = el.value; rerender(); },
         filterRows: (d, el) => { const q = el.value.trim().toLowerCase(); document.querySelectorAll(`#${d.target} tr`).forEach(tr => { tr.style.display = !q || tr.dataset.q?.includes(q) ? '' : 'none'; }); },
