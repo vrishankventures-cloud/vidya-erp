@@ -7,7 +7,7 @@ import { isWorkingDay, periodsFor } from '../store.js';
 import { me as myId, attendanceMin } from '../store.js';
 import { S, A, SUBJECTS, todayISO, nowHM, dayIdx, student, staff, subjectAt, teacherFor, studentAttPct, studentAttDays, markOf, markNum, examMax, gradeOf, monthKey, ATT_LABEL } from '../store.js';
 import { ui, icon, esc, fdate, fwd, ago, chip, statusChip, kpi, card, pageHead, tabs, empty, toast, toastEvent, openModal, closeModal, modalHead, line, donut, monthName } from '../ui.js';
-import { noticesView, timetable } from './shared.js';
+import { noticesView, timetable, idCardPanel } from './shared.js';
 import { heldCard, printCardButton, hpcInputCard, certificatesCard, hostelCard, familyActions } from './family.js';
 const self = () => student(myId());
 export const myHomework = (sid) => S.homework.filter(h => h.sec === student(sid).sec && (!h.to?.length || h.to.includes(sid))).sort((a, b) => (a.ext?.[sid] ?? a.due).localeCompare(b.ext?.[sid] ?? b.due));
@@ -128,6 +128,7 @@ const portal = {
         { id: 'certificates', label: 'Certificates', icon: 'file', view: () => `${pageHead('Certificates', 'Request bonafide, study or character certificates; print them once issued.')}${certificatesCard(myId(), false)}`, module: 'certificates' },
         { id: 'hostel', label: 'Hostel', icon: 'home', view: () => `${pageHead('Hostel', 'Room and outpasses. Your parent approves first, then the warden.')}${hostelCard(myId(), false)}`, module: 'hostel' },
         { id: 'notices', label: 'Notices', icon: 'megaphone', view: () => `${pageHead('Notices', 'Circulars for students')}${noticesView('student')}`, module: 'communication' },
+        { id: 'idcard', label: 'ID card', icon: 'file', view: () => `${pageHead('ID card', 'Your school identity card')}${idCardPanel('student', myId(), 'My identity card')}` },
     ],
     actions: {
         ...familyActions, lsRedo: lessonActions.lsRedo, lsRedoSave: lessonActions.lsRedoSave,

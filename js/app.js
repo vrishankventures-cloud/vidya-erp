@@ -26,7 +26,7 @@ import teacher from './portals/teacher.js';
 import student from './portals/student.js';
 import parent from './portals/parent.js';
 import { boardById, BOARDS } from './boards.js';
-import { openIdCard } from './portals/shared.js';
+import { openIdCard, idCardPng } from './portals/shared.js';
 const PORTALS = { admin, school, teacher, student, parent };
 const DESC = {
     admin: 'School governance: modules, roles, geo-fences, board packs, workflows and audit.',
@@ -175,6 +175,13 @@ function render() {
         return renderVerify(route.view);
     if (r === 'idcard')
         return renderIdCardVerify(route.view);
+    if (r === 'signin' && !server.on) {
+        closeModal();
+        document.documentElement.dataset.portal = 'login';
+        setBranding(false);
+        root.innerHTML = signinRoleView(route.view, route.rest[0]);
+        return;
+    }
     if (r === 'apply' || r === 'track') {
         closeModal();
         document.documentElement.dataset.portal = 'login';
@@ -342,7 +349,25 @@ function shell(o) {
   </div>`;
 }
 const errorCard = (err) => `<div class="card"><h3>Something went wrong</h3><p class="muted">${esc(err instanceof Error ? err.message : String(err))}</p></div>`;
-// ---------- school sign-in (branded with the school) ----------
+function roleModuleLabels(perms) {
+    return Object.entries(perms).filter(([, a]) => a.length).map(([m]) => S.modules[m]?.label ?? m);
+}
+function chooserGroups() {
+    const roleRows = (portal) => S.roles.filter(r => STAFF_PORTALS[r.portal] === portal).map(r => {
+        const h = holdersOfRole(r.id)[0];
+        const mods = roleModuleLabels(r.perms);
+        return { key: `role/${r.id}`, icon: PORTALS[portal].icon, title: r.name, desc: mods.length ? mods.slice(0, 4).join(', ') + (mods.length > 4 ? ` +${mods.length - 4} more` : '') : 'No module access yet', name: h ? h.name : 'Not assigned', disabled: !h };
+    });
+    return [
+        { label: 'Administration', rows: [{ key: 'admin', icon: PORTALS.admin.icon, title: 'Administrator', desc: DESC.admin, name: USERS.admin.name }] },
+        { label: 'School office', rows: roleRows('school') },
+        { label: 'Teachers', rows: roleRows('teacher') },
+        { label: 'Students & parents', rows: [
+                { key: 'student', icon: PORTALS.student.icon, title: 'Student', desc: DESC.student, name: USERS.student.name },
+                { key: 'parent', icon: PORTALS.parent.icon, title: 'Parent / guardian', desc: DESC.parent, name: USERS.parent.name },
+            ] },
+    ].filter(g => g.rows.length);
+}
 function signInView() {
     const t = activeTenant();
     return `<div class="login"><div class="login-wrap">
@@ -352,18 +377,45 @@ function signInView() {
       ${schoolLockup(SCHOOL, { size: 56, cls: 'lg' })}
       <div class="school-meta">${esc(SCHOOL.city)}${SCHOOL.state ? ', ' + esc(SCHOOL.state) : ''} · ${esc(boardById(SCHOOL.board).short)} · AY ${AY}${t.status === 'trial' ? ` · ${chip('Trial', 'info')}` : ''}</div>
     </section>
-    <section><div class="row between" style="margin-bottom:12px;align-items:baseline"><h1 style="font-size:16px;line-height:24px;margin:0">Sign in to your portal</h1><a class="small" href="#/s/${t.tenantId}/join">New parent or student?</a></div>
-    <div class="portal-list">
-      ${signInRows().map(r => `
-        <button class="portal-row" data-act="login" data-p="${r.portal}" ${r.userId ? `data-u="${r.userId}"` : ''} ${r.disabled ? 'disabled' : ''}>
-          <span class="portal-ic">${icon(PORTALS[r.portal].icon, 18)}</span>
-          <span class="grow"><b>${esc(r.title)}</b><span>${esc(r.desc)}</span></span>
-          <span class="who hide-sm">${esc(r.name)}</span>
-          ${icon('chev', 16)}
-        </button>`).join('')}
-    </div></section>
+    <section><div class="row between" style="margin-bottom:4px;align-items:baseline"><h1 style="font-size:16px;line-height:24px;margin:0">Choose your role to sign in</h1><a class="small" href="#/s/${t.tenantId}/join">New parent or student?</a></div>
+    <p class="small muted" style="margin:0 0 8px">Each role has its own sign-in page.</p>
+    ${chooserGroups().map(g => `<div class="nav-label" style="margin:16px 0 8px">${esc(g.label)}</div>
+      <div class="portal-list">${g.rows.map(r => `<a class="portal-row" href="#/signin/${r.key}" ${r.disabled ? 'aria-disabled="true" style="opacity:.55;pointer-events:none"' : ''}>
+        <span class="portal-ic">${icon(r.icon, 18)}</span>
+        <span class="grow"><b>${esc(r.title)}</b><span>${esc(r.desc)}</span></span>
+        <span class="who hide-sm">${esc(r.name)}</span>${icon('chev', 16)}</a>`).join('')}</div>`).join('')}
+    </section>
     <footer class="login-foot"><span class="powered"><b>Vidya ERP</b> by ${esc(VENDOR.name)} · demo sign-in, no password</span><button class="btn ghost sm" data-act="reset">${icon('refresh', 14)} Reset demo data</button></footer>
   </div></div>`;
+}
+/** A dedicated sign-in page for one role (#/signin/<key>). */
+function signinRoleView(view, roleId) {
+    const t = activeTenant();
+    const frame = (title, sub, body, join = false) => `<div class="login"><div class="login-wrap" style="width:min(460px,100%)">
+    <header class="login-head"><a class="btn ghost sm" href="#/">${icon('chevL', 14)} All roles</a><div class="row">${themeBtn()}</div></header>
+    <section class="login-intro">${schoolLockup(SCHOOL, { size: 52, cls: 'lg' })}<h1 style="margin-top:14px">${esc(title)}</h1><p class="muted">${esc(sub)}</p></section>
+    ${body}
+    <footer class="login-foot"><span class="powered"><b>Vidya ERP</b> by ${esc(VENDOR.name)} · demo sign-in, no password</span>${join ? `<a class="btn sm" href="#/s/${t.tenantId}/join">${icon('plus', 14)} New? Create a login</a>` : ''}</footer>
+  </div></div>`;
+    const btn = (portal, userId, label) => `<button class="btn primary block" data-act="login" data-p="${portal}" ${userId ? `data-u="${userId}"` : ''}>${esc(label)}</button>`;
+    if (view === 'admin')
+        return frame('Administrator', DESC.admin, `<div class="card stack">${btn('admin', undefined, `Sign in as ${USERS.admin.name}`)}</div>`);
+    if (view === 'student')
+        return frame('Student', DESC.student, `<div class="card stack">${btn('student', undefined, `Sign in as ${USERS.student.name}`)}</div>`, true);
+    if (view === 'parent')
+        return frame('Parent / guardian', DESC.parent, `<div class="card stack">${btn('parent', undefined, `Sign in as ${USERS.parent.name}`)}</div>`, true);
+    const role = roleId ? S.roles.find(r => r.id === roleId) : undefined;
+    if (!role || !STAFF_PORTALS[role.portal])
+        return frame('Sign in', 'This role could not be found.', `<div class="card">${chip('Unknown role', 'warn')}<p class="small muted" style="margin:10px 0 0">Go back and pick a role from the list.</p></div>`);
+    const portal = STAFF_PORTALS[role.portal];
+    const holders = holdersOfRole(role.id);
+    const mods = roleModuleLabels(role.perms);
+    const body = `<div class="card stack">
+    <div class="small muted">${mods.length ? `Modules: ${esc(mods.join(', '))}` : 'No module access configured yet.'}</div>
+    ${holders.length ? holders.map(h => `<button class="btn primary block row between" data-act="login" data-p="${portal}" data-u="${h.id}"><span>${esc(h.name)}</span>${icon('chev', 16)}</button>`).join('')
+        : `<div class="notice warn">${icon('alert', 16)}<div>No one holds this role yet. Assign a staff member in Admin → Roles &amp; access, or onboard them under Admin → Faculty.</div></div>`}
+  </div>`;
+    return frame(`${PORTALS[portal].label} · ${role.name}`, `Sign in to the ${PORTALS[portal].label.toLowerCase()} portal.`, body);
 }
 /** One row per role in Admin → Roles & access for the staff portals (held by a named person), plus Admin, Student and Parent. */
 function signInRows() {
@@ -695,6 +747,8 @@ const GLOBAL = {
     theme: () => { theme = theme === 'light' ? 'dark' : 'light'; localStorage.setItem(THEME_KEY, theme); applyTheme(); render(); },
     print: () => window.print(),
     idCard: (d) => openIdCard(d.kind || '', d.id || ''),
+    flipCard: (_d, el) => { el.closest('.idc-wrap')?.querySelector('.idflip')?.classList.toggle('flipped'); },
+    idDownload: (d) => idCardPng(d.kind || '', d.id || '', d.face === 'back' ? 'back' : 'front'),
     pwPeek: (_d, el) => {
         const input = el.parentElement?.querySelector('input');
         if (!input)

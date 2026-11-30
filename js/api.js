@@ -235,7 +235,7 @@ export function razorpayCheckout(o, prefill) {
 }
 export const listAccounts = () => api('/api/school/users');
 export const createAccount = (b) => api('/api/school/users', b);
-export const createFaculty = (input, createLogin, email) => api('/api/school/faculty', { input, createLogin, email });
+export const createFaculty = (input, createLogin, email, modules, accessPortal) => api('/api/school/faculty', { input, createLogin, email, modules, accessPortal });
 export const resetAccount = (id) => api(`/api/school/users/${id}/reset`, {});
 export const setAccountActive = (id, active) => api(`/api/school/users/${id}`, { active }, 'PATCH');
 export const verifyCode = (code) => api(`/api/verify/${encodeURIComponent(code)}`);

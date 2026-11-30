@@ -11,7 +11,7 @@ import { myQueue } from '../workflow.js';
 import { teacherParents, teacherPtmCard, comActions } from './comui.js';
 import { server, deviceId, deviceLabel, queuePunch, queuedPunches, uploadSelfie, errMsg } from '../api.js';
 import { ask, ui, icon, esc, inr, fdate, fwd, ago, ftime, chip, statusChip, kpi, card, pageHead, tabs, empty, progress, toast, toastEvent, rerender, openModal, closeModal, modalHead, avatar, monthName, bars } from '../ui.js';
-import { fenceSVG, noticesView, payslipModal } from './shared.js';
+import { fenceSVG, noticesView, payslipModal, idCardPanel } from './shared.js';
 import { teacherIa, packActions } from './packui.js';
 import { teacherPromotion, promoActions } from './promoui.js';
 import { teacherVerify, teacherRemarks, examActions } from './examui.js';
@@ -363,6 +363,7 @@ const portal = {
         { id: 'approvals', label: 'Approvals', icon: 'inbox', view: () => approvalsInbox('Student leave for your class, and leave and regularisations from your department if you head it.') },
         { id: 'parents', label: 'Parent messages', short: 'Parents', icon: 'send', view: () => teacherParents(), module: 'communication' },
         { id: 'notices', label: 'Notices', icon: 'megaphone', view: () => `${pageHead('Notices', 'Circulars for staff and your class')}${noticesView('teacher')}`, module: 'communication', group: 'Me' },
+        { id: 'idcard', label: 'My ID card', short: 'ID card', icon: 'file', view: () => `${pageHead('My ID card', 'Your school identity card')}${idCardPanel('staff', me(), 'My identity card')}`, group: 'Me' },
         { id: 'gate', label: 'Visitors', icon: 'door', view: myVisitors, group: 'Me' },
     ],
     actions: guarded({

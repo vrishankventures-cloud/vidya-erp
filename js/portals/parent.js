@@ -9,7 +9,7 @@ import { me, attendanceMin } from '../store.js';
 import { server, createOrder, confirmPayment, razorpayCheckout, errMsg } from '../api.js';
 import { S, A, SCHOOL, todayISO, addDays, student, childrenOf, classTeacherOf, studentAttPct, demandsOf, duesOf, lateFee, outstanding, markOf, SUBJECTS } from '../store.js';
 import { ask, ui, icon, esc, inr, fdate, fdateY, fwd, ago, ftime, chip, statusChip, kpi, card, pageHead, tabs, empty, toast, toastEvent, openModal, closeModal, modalHead, avatar, donut } from '../ui.js';
-import { noticesView, receiptModal, feeStatus, feeSummary, timetable } from './shared.js';
+import { noticesView, receiptModal, feeStatus, feeSummary, timetable, idCardPanel } from './shared.js';
 import { reportCard, attCalendar, myHomework, hwStatus, examPct } from './student.js';
 import { feeBreakup, feeActions } from './feeui.js';
 import { T } from '../attn.js';
@@ -186,6 +186,7 @@ const portal = {
         { id: 'certificates', label: 'Certificates', icon: 'file', view: () => `${childSwitch()}${pageHead('Certificates', `${esc(cur().name)} · bonafide, study, fee, character, transfer`)}${certificatesCard(cur().id, true)}`, module: 'certificates' },
         { id: 'hostel', label: 'Hostel', icon: 'home', view: () => `${childSwitch()}${pageHead('Hostel', `${esc(cur().name)} · room and outpasses`)}${hostelCard(cur().id, true)}`, module: 'hostel' },
         { id: 'notices', label: 'Notices', icon: 'megaphone', view: () => `${pageHead('Notices', 'Circulars from school')}${noticesView('parent')}`, module: 'communication' },
+        { id: 'idcard', label: 'ID card', icon: 'file', view: () => `${childSwitch()}${pageHead('ID card', `${esc(cur().name)} · school identity card`)}${idCardPanel('student', cur().id, cur().name + '’s identity card')}` },
         { id: 'profile', label: 'Child’s record', icon: 'users', view: () => `${childSwitch()}${pageHead('Child’s record', `${esc(cur().name)} · documents, pickup, health and APAAR consent`)}${card('', recordBlock(cur().id, true))}` },
     ],
     actions: {

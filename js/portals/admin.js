@@ -1,7 +1,7 @@
 import { activeTenant, plan, VENDOR } from '../platform.js';
 import { S, A, SCHOOL, AY, USERS, todayISO, holdersOfRole, STAFF_PORTALS, STANDARD_CLASSES, WINGS, studentsOf, classTeacherOf, sectionDef, classOfSection, moduleOf } from '../store.js';
 import { ask, ui, icon, esc, inr, chip, kpi, card, pageHead, tabs, toggle, empty, ago, fdt, toast, toastEvent, rerender, openModal, closeModal, modalHead, avatar, downloadCSV } from '../ui.js';
-import { fenceSVG, osmFrame, staffIdCard } from './shared.js';
+import { fenceSVG, osmFrame, staffIdCard, idCardThumb } from './shared.js';
 import { dataImport, exports as govExports, admin2Actions } from './admin2.js';
 import { enrolActions } from './enrol.js';
 import { boardPacksView, packActions } from './packui.js';
@@ -76,11 +76,39 @@ function faculty() {
         <label class="field">Portal role<select class="input" name="roleId"><option value="">No sign-in role yet</option>${staffRoles.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select></label>
         ${server.on ? `<label class="field">Email (for the login)<input class="input" type="email" name="email" placeholder="Optional — the login is emailed if set"></label>` : ''}
       </div>
+      <details class="idc-access">
+        <summary>${icon('lock', 15)} Give direct access to specific modules (optional)</summary>
+        <p class="tiny faint" style="margin:8px 0 10px">Tick the modules this person is responsible for to grant hands-on access. This creates a personal sign-in role for them. Leave all unticked to use the portal role above.</p>
+        <label class="field" style="max-width:280px">They sign into<select class="input sm" name="accessPortal"><option value="Teacher">Teacher portal (teaching staff)</option><option value="School">School / office portal (office staff)</option></select></label>
+        <div class="check-grid" style="margin-top:10px">${Object.entries(S.modules).filter(([, m]) => m.on).map(([k, m]) => `<label class="check-row"><input type="checkbox" class="check" name="modules" value="${esc(k)}"> ${esc(m.label)}</label>`).join('')}</div>
+      </details>
       ${server.on ? `<label class="check-row"><input type="checkbox" class="check" name="makeLogin" checked> Create their sign-in login now — a temporary password is shown once</label>` : '<p class="tiny faint" style="margin:0">Demo mode: sign-in is passwordless, so no login is created. On the server, a login can be created here in the same step.</p>'}
       <button class="btn primary" style="width:max-content">${icon('check', 16)} Onboard faculty</button>
       <p class="tiny faint" style="margin:0">Creates the staff record in this school only. Assign or change the portal role any time under Roles &amp; access.</p>
     </form>`)}
   </div>`;
+}
+// Principal / super-admin: every student and staff ID card, students grouped by class,
+// each one flippable and downloadable as a high-resolution image.
+function idCards() {
+    const tab = ui.idTab === 'staff' ? 'staff' : 'students';
+    const tabBtn = (id, label) => `<button class="tab ${tab === id ? 'active' : ''}" data-act="ui" data-k="idTab" data-v="${id}">${label}</button>`;
+    const head = pageHead('ID cards', 'Identity cards for every student and staff member. Students are grouped by class. Flip any card to see the back, download it in high resolution, or print it.');
+    const tabsBar = `<div class="tabs">${tabBtn('students', 'Students')}${tabBtn('staff', 'Staff')}</div>`;
+    if (tab === 'staff') {
+        const list = S.staff.filter(s => !s.left);
+        return `${head}${tabsBar}${card(`${icon('users', 18)} Staff ID cards (${list.length})`, list.length ? `<div class="idc-grid">${list.map(s => idCardThumb('staff', s.id)).join('')}</div>` : empty('No staff yet', 'users'))}`;
+    }
+    const students = S.students.filter(s => !s.left);
+    const secs = [...new Set(students.map(s => s.sec))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const sel = ui.idSec ? String(ui.idSec) : '';
+    const filter = `<div class="row wrap" style="margin-bottom:16px"><label class="field" style="max-width:260px;margin:0">Show class<select class="input" data-change="idSec"><option value="">All classes</option>${secs.map(sc => `<option value="${esc(sc)}" ${sc === sel ? 'selected' : ''}>Class ${esc(sc)}</option>`).join('')}</select></label></div>`;
+    const groups = (sel && secs.includes(sel) ? [sel] : secs);
+    const body = groups.map(sc => {
+        const list = students.filter(s => s.sec === sc).sort((a, b) => a.roll - b.roll);
+        return list.length ? card(`${icon('cap', 18)} Class ${esc(sc)} · ${list.length} student(s)`, `<div class="idc-grid">${list.map(s => idCardThumb('student', s.id)).join('')}</div>`) : '';
+    }).join('');
+    return `${head}${tabsBar}${filter}${students.length ? body : empty('No students enrolled yet', 'cap')}`;
 }
 function roles() {
     const rid = ui.role || S.roles[0].id;
@@ -349,6 +377,7 @@ const portal = {
         { id: 'academic', label: 'Academic set-up', icon: 'calendar', view: () => academicSetup(), group: 'Configuration' },
         { id: 'feestructure', label: 'Fee structure', icon: 'rupee', view: () => feeStructureView(), group: 'Configuration' },
         { id: 'faculty', label: 'Faculty', icon: 'users', view: faculty, group: 'People' },
+        { id: 'idcards', label: 'ID cards', icon: 'file', view: idCards, group: 'People' },
         { id: 'import', label: 'Data import', icon: 'install', view: () => dataImport(), group: 'People' },
         { id: 'exports', label: 'Government exports', icon: 'download', view: govExports, group: 'Configuration' },
         { id: 'channels', label: 'Channels & templates', icon: 'send', view: () => channelsAdmin(), group: 'People' },
@@ -525,9 +554,11 @@ const portal = {
             const input = { name: fd.name, desig: fd.desig, dept: fd.dept, type: (fd.type === 'Non-teaching' ? 'Non-teaching' : 'Teaching'), phone: fd.phone, qual: fd.qual, gender: (fd.gender === 'M' ? 'M' : fd.gender === 'F' ? 'F' : undefined), basic: Number(fd.basic) || undefined, roleId: fd.roleId || undefined };
             if (!String(input.name || '').trim())
                 return toast('Enter the faculty member\u2019s name.', 'bad');
+            const modules = [].concat(fd.modules || []).filter(Boolean);
+            const accessPortal = fd.accessPortal === 'School' ? 'School' : 'Teacher';
             if (server.on) {
                 try {
-                    const r = await createFaculty(input, fd.makeLogin === 'on', fd.email || undefined);
+                    const r = await createFaculty(input, fd.makeLogin === 'on', fd.email || undefined, modules.length ? modules : undefined, accessPortal);
                     const extra = r.login ? `<div class="list" style="margin-top:8px"><div class="item"><span class="item-ic ${r.tempPassword ? 'warn' : 'ok'}">${icon('lock', 16)}</span><div class="grow small">Login <code>${esc(r.login)}</code>${r.tempPassword ? ` \u00b7 temporary password <code>${esc(r.tempPassword)}</code><div class="tiny faint">Shown once. They choose a new password at first sign-in.</div>` : `<div class="tiny faint">They sign in with the one-time code sent to their mobile.</div>`}</div></div></div>` : '';
                     staffIdCard({ id: r.staffId, name: input.name, desig: input.desig, dept: input.dept, phone: input.phone, type: input.type }, extra);
                 }
@@ -536,17 +567,18 @@ const portal = {
                 }
                 return;
             }
-            const r = A.addStaff(input);
+            const r = modules.length ? A.addFacultyWithAccess(input, modules, accessPortal) : A.addStaff(input);
             if (r.error)
                 return toast(r.error, 'bad');
             if (r.ev)
                 toastEvent(r.ev);
             rerender();
             if (r.id)
-                staffIdCard({ id: r.id, name: input.name, desig: input.desig, dept: input.dept, phone: input.phone, type: input.type });
+                staffIdCard({ id: r.id, name: input.name, desig: input.desig, dept: input.dept, phone: input.phone, type: input.type, role: r.roleId });
         },
         evMod: (d, el) => { ui.evMod = el.value; rerender(); },
         ovMod: (d, el) => { ui.ovMod = el.value; rerender(); },
+        idSec: (d, el) => { ui.idSec = el.value; rerender(); },
         filterRows: (d, el) => { const q = el.value.trim().toLowerCase(); document.querySelectorAll(`#${d.target} tr`).forEach(tr => { tr.style.display = !q || tr.dataset.q?.includes(q) ? '' : 'none'; }); },
         exportAudit: () => downloadCSV('audit-trail.csv', [['When', 'Who', 'Portal', 'Action', 'Detail', 'Device'], ...S.audit.map(a => [new Date(a.at).toISOString(), a.actor, a.portal, a.action, a.detail, a.device])]),
     },
