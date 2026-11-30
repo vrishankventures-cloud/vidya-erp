@@ -18,6 +18,7 @@ import { teacherVerify, teacherRemarks, examActions } from './examui.js';
 import { selfTax, selfClaims, leaveOptions, hrActions } from './hrui.js';
 import { teacherLessons, assignCard, homeworkToIaCard, lessonActions } from './lessonui.js';
 import { boardedToday } from '../transport.js';
+import { LEAVE_RULES } from '../payroll.js';
 const self = () => staff(me());
 /** The signed-in teacher's class-teacher section, or '' for a subject teacher. */
 /** The section whose register I mark: as class teacher, or as co-class teacher. */
@@ -238,7 +239,7 @@ function hr() {
     const slips = Object.entries(S.payroll).filter(([, p]) => p.status === 'locked' && p.slips[me()]).map(([m, p]) => p.slips[me()]).sort((a, b) => b.month.localeCompare(a.month));
     return `${pageHead('Leave & payslips', `${esc(st.desig)} · ${esc(st.qual || '')} · UAN ${esc(st.uan)}`, tabs('thr', [['leave', 'Leave'], ['pay', 'Payslips'], ['tax', 'Tax'], ['claims', 'Claims & exit']], t))}
   ${t === 'tax' ? selfTax() : t === 'claims' ? selfClaims() : ''}
-  ${t === 'tax' || t === 'claims' ? '' : t === 'leave' ? `<div class="grid g3">${Object.entries(st.leave).map(([k, v]) => `<div class="card kpi"><div class="kpi-top"><span class="kpi-ic">${icon('calendar', 18)}</span><span class="label">${({ CL: 'Casual leave', SL: 'Sick leave', EL: 'Earned leave' })[k]}</span></div><div class="value">${v.bal}<span class="faint" style="font-size:15px"> / ${v.total}</span></div>${progress(v.bal / v.total * 100)}</div>`).join('')}</div>
+  ${t === 'tax' || t === 'claims' ? '' : t === 'leave' ? `<div class="grid g3">${Object.entries(st.leave).filter(([, v]) => v.total > 0).map(([k, v]) => `<div class="card kpi"><div class="kpi-top"><span class="kpi-ic">${icon('calendar', 18)}</span><span class="label">${esc(LEAVE_RULES[k]?.name ?? k)}</span></div><div class="value">${v.bal}<span class="faint" style="font-size:15px"> / ${v.total}</span></div>${progress(v.bal / v.total * 100)}</div>`).join('')}</div>
   <div class="grid g-main">
     ${card(`${icon('clock', 18)} My requests`, mine.length ? `<div class="list">${mine.map(l => `<div class="item"><span class="item-ic">${icon('calendar', 16)}</span><div class="grow"><div class="t small">${l.type} · ${fdate(l.from)}${l.to !== l.from ? '–' + fdate(l.to) : ''} (${l.days} day(s))</div><div class="s">${esc(l.reason)}${l.decidedBy ? ' · by ' + esc(l.decidedBy) : ''}${l.lop ? ` · ${l.lop} day(s) LOP` : ''}</div></div>${(chainChip(l.id) || statusChip(l.status))}</div>`).join('')}</div>` : empty('No requests'))}
     ${card(`${icon('plus', 18)} Apply for leave`, `<form class="stack" data-form="applyLeave"><label class="field">Type<select class="input" name="type">${leaveOptions(st)}</select></label>
