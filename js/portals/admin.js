@@ -78,9 +78,10 @@ function faculty() {
       </div>
       <details class="idc-access">
         <summary>${icon('lock', 15)} Give direct access to specific modules (optional)</summary>
-        <p class="tiny faint" style="margin:8px 0 10px">Tick the modules this person is responsible for to grant hands-on access. This creates a personal sign-in role for them. Leave all unticked to use the portal role above.</p>
+        <p class="tiny faint" style="margin:8px 0 10px">Choose an access level for each module this person is responsible for. This creates a personal sign-in role for them. Leave every module on <b>No access</b> to use the portal role above.</p>
         <label class="field" style="max-width:280px">They sign into<select class="input sm" name="accessPortal"><option value="Teacher">Teacher portal (teaching staff)</option><option value="School">School / office portal (office staff)</option></select></label>
-        <div class="check-grid" style="margin-top:10px">${Object.entries(S.modules).filter(([, m]) => m.on).map(([k, m]) => `<label class="check-row"><input type="checkbox" class="check" name="modules" value="${esc(k)}"> ${esc(m.label)}</label>`).join('')}</div>
+        <div class="access-grid" style="margin-top:12px">${Object.entries(S.modules).filter(([, m]) => m.on).map(([k, m]) => `<div class="access-row"><span class="small">${esc(m.label)}</span><select class="input sm" name="mod:${esc(k)}" aria-label="${esc(m.label)} access level"><option value="">No access</option><option value="view">View only</option><option value="edit">View &amp; edit</option><option value="full">Full (incl. approve &amp; export)</option></select></div>`).join('')}</div>
+        <p class="tiny faint" style="margin:8px 0 0">View = read only · Edit = add and change records · Full = also approve and export.</p>
       </details>
       ${server.on ? `<label class="check-row"><input type="checkbox" class="check" name="makeLogin" checked> Create their sign-in login now — a temporary password is shown once</label>` : '<p class="tiny faint" style="margin:0">Demo mode: sign-in is passwordless, so no login is created. On the server, a login can be created here in the same step.</p>'}
       <button class="btn primary" style="width:max-content">${icon('check', 16)} Onboard faculty</button>
@@ -554,11 +555,18 @@ const portal = {
             const input = { name: fd.name, desig: fd.desig, dept: fd.dept, type: (fd.type === 'Non-teaching' ? 'Non-teaching' : 'Teaching'), phone: fd.phone, qual: fd.qual, gender: (fd.gender === 'M' ? 'M' : fd.gender === 'F' ? 'F' : undefined), basic: Number(fd.basic) || undefined, roleId: fd.roleId || undefined };
             if (!String(input.name || '').trim())
                 return toast('Enter the faculty member\u2019s name.', 'bad');
-            const modules = [].concat(fd.modules || []).filter(Boolean);
+            const LVL = { view: ['view'], edit: ['view', 'create', 'edit'], full: ['view', 'create', 'edit', 'approve', 'export'] };
+            const access = {};
+            Object.keys(fd).forEach(key => { if (key.startsWith('mod:')) {
+                const lvl = String(fd[key] || '');
+                if (LVL[lvl])
+                    access[key.slice(4)] = LVL[lvl];
+            } });
+            const hasAccess = Object.keys(access).length > 0;
             const accessPortal = fd.accessPortal === 'School' ? 'School' : 'Teacher';
             if (server.on) {
                 try {
-                    const r = await createFaculty(input, fd.makeLogin === 'on', fd.email || undefined, modules.length ? modules : undefined, accessPortal);
+                    const r = await createFaculty(input, fd.makeLogin === 'on', fd.email || undefined, hasAccess ? access : undefined, accessPortal);
                     const extra = r.login ? `<div class="list" style="margin-top:8px"><div class="item"><span class="item-ic ${r.tempPassword ? 'warn' : 'ok'}">${icon('lock', 16)}</span><div class="grow small">Login <code>${esc(r.login)}</code>${r.tempPassword ? ` \u00b7 temporary password <code>${esc(r.tempPassword)}</code><div class="tiny faint">Shown once. They choose a new password at first sign-in.</div>` : `<div class="tiny faint">They sign in with the one-time code sent to their mobile.</div>`}</div></div></div>` : '';
                     staffIdCard({ id: r.staffId, name: input.name, desig: input.desig, dept: input.dept, phone: input.phone, type: input.type }, extra);
                 }
@@ -567,7 +575,7 @@ const portal = {
                 }
                 return;
             }
-            const r = modules.length ? A.addFacultyWithAccess(input, modules, accessPortal) : A.addStaff(input);
+            const r = hasAccess ? A.addFacultyWithAccess(input, access, accessPortal) : A.addStaff(input);
             if (r.error)
                 return toast(r.error, 'bad');
             if (r.ev)

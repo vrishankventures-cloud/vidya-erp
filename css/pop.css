@@ -300,6 +300,9 @@ select.input[multiple] option:checked { background: var(--pop); color: var(--pop
 .idc-thumb:hover { transform: translateY(-2px); }
 .idc-thumb svg { display: block; width: 100%; height: auto; }
 .btn.xs { padding: 2px 8px; font-size: 11px; line-height: 1.6; }
+.access-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 16px; }
+.access-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
+.access-row select.input.sm { min-width: 150px; }
 @media print {
   .idflip, .idflip-inner, .idc-face { position: static; transform: none !important; }
   .idflip { aspect-ratio: auto; height: auto; perspective: none; }

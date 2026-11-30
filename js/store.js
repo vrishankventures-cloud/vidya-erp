@@ -1563,22 +1563,21 @@ export const A = {
         commit();
         return { ev, id };
     },
-    /** Onboard a faculty member and give them direct access to specific modules by creating a personal sign-in role. */
-    addFacultyWithAccess(i, modules, portal) {
-        const mods = modules.filter(m => S.modules[m]);
-        if (!mods.length)
+    /** Onboard a faculty member and give them a chosen level of access to specific modules by creating a personal sign-in role. */
+    addFacultyWithAccess(i, access, portal) {
+        const entries = Object.entries(access || {}).filter(([m, a]) => S.modules[m] && Array.isArray(a) && a.length);
+        if (!entries.length)
             return A.addStaff(i);
         const name = (i.name || '').trim();
         if (!name)
             return { error: 'Enter the faculty member’s name.' };
-        const ALL = ['view', 'create', 'edit', 'approve', 'export'];
         const first = name.split(/\s+/)[0] || 'Staff';
         let rname = `${first} — custom access`, k = 2;
         while (S.roles.some(r => r.name.toLowerCase() === rname.toLowerCase()))
             rname = `${first} — custom access ${k++}`;
         const rid = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
         const perms = { communication: ['view'] };
-        mods.forEach(m => { perms[m] = [...ALL]; });
+        entries.forEach(([m, a]) => { perms[m] = a.filter(x => ['view', 'create', 'edit', 'approve', 'export'].includes(x)); });
         S.roles.push({ id: rid, name: rname, portal, users: 0, system: false, perms });
         const res = A.addStaff({ ...i, roleId: rid });
         if (res.error) {
