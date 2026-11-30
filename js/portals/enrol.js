@@ -1,6 +1,7 @@
 import { S, SCHOOL, todayISO, studentsOf, classOfSection, classTeacherOf } from '../store.js';
 import { B } from '../ops.js';
 import { ui, icon, esc, inr, openModal, closeModal, modalHead, toast, toastEvent, rerender } from '../ui.js';
+import { studentIdCard } from './shared.js';
 import { server } from '../api.js';
 import { enrolEstimate } from './feeui.js';
 const field = (label, input, full = false) => `<label class="field${full ? ' full' : ''}">${label}${input}</label>`;
@@ -114,6 +115,9 @@ export const enrolActions = {
             ui.stuTab = 'list';
             ui.stuSec = sec;
             rerender();
+            const ns = S.students.find(x => x.id === r.sid);
+            if (ns)
+                studentIdCard(ns);
         }
         if (server.on)
             setTimeout(() => toast(`<strong>Next:</strong> create the parent’s login in Admin → Users & logins.`, 'info', 6000), 1500);

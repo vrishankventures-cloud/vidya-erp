@@ -1,7 +1,7 @@
 import { activeTenant, plan, VENDOR } from '../platform.js';
 import { S, A, SCHOOL, AY, USERS, todayISO, holdersOfRole, STAFF_PORTALS, STANDARD_CLASSES, WINGS, studentsOf, classTeacherOf, sectionDef, classOfSection, moduleOf } from '../store.js';
 import { ask, ui, icon, esc, inr, chip, kpi, card, pageHead, tabs, toggle, empty, ago, fdt, toast, toastEvent, rerender, openModal, closeModal, modalHead, avatar, downloadCSV } from '../ui.js';
-import { fenceSVG, osmFrame } from './shared.js';
+import { fenceSVG, osmFrame, staffIdCard } from './shared.js';
 import { dataImport, exports as govExports, admin2Actions } from './admin2.js';
 import { enrolActions } from './enrol.js';
 import { boardPacksView, packActions } from './packui.js';
@@ -62,7 +62,7 @@ function faculty() {
     const roleName = (id) => S.roles.find(r => r.id === id)?.name;
     return `${pageHead('Faculty', 'Onboard this school’s teaching and non-teaching staff. Each school keeps its own staff register — people are never shared across schools or branches.')}
   <div class="grid g-side">
-    ${card(`${icon('users', 18)} Staff register (${list.length})`, list.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Name</th><th class="hide-sm">Designation</th><th class="hide-sm">Department</th><th>Role</th><th>Police</th></tr></thead><tbody>${list.map(s => `<tr><td><b class="small">${esc(s.name)}</b><div class="tiny faint">${esc(s.type)}${s.phone ? ' · ' + esc(s.phone) : ''}</div></td><td class="small hide-sm">${esc(s.desig)}</td><td class="small hide-sm">${esc(s.dept)}</td><td>${roleName(s.role) ? chip(esc(roleName(s.role))) : '<span class="tiny faint">—</span>'}</td><td>${s.police === 'Verified' ? chip('Verified', 'ok') : chip('Pending', 'warn')}</td></tr>`).join('')}</tbody></table></div>` : empty('No faculty yet — add your first staff member', 'users'))}
+    ${card(`${icon('users', 18)} Staff register (${list.length})`, list.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Name</th><th class="hide-sm">Designation</th><th class="hide-sm">Department</th><th>Role</th><th>Police</th><th></th></tr></thead><tbody>${list.map(s => `<tr><td><b class="small">${esc(s.name)}</b><div class="tiny faint">${esc(s.type)}${s.phone ? ' · ' + esc(s.phone) : ''}</div></td><td class="small hide-sm">${esc(s.desig)}</td><td class="small hide-sm">${esc(s.dept)}</td><td>${roleName(s.role) ? chip(esc(roleName(s.role))) : '<span class="tiny faint">—</span>'}</td><td>${s.police === 'Verified' ? chip('Verified', 'ok') : chip('Pending', 'warn')}</td><td class="right"><button class="btn sm ghost" data-act="idCard" data-kind="staff" data-id="${s.id}">${icon('file', 14)} ID card</button></td></tr>`).join('')}</tbody></table></div>` : empty('No faculty yet — add your first staff member', 'users'))}
     ${card(`${icon('plus', 18)} Add faculty`, `<form class="stack" data-form="addFaculty">
       <label class="field">Full name<input class="input" name="name" required autocomplete="off"></label>
       <div class="form-grid">
@@ -528,10 +528,8 @@ const portal = {
             if (server.on) {
                 try {
                     const r = await createFaculty(input, fd.makeLogin === 'on', fd.email || undefined);
-                    if (r.login)
-                        openModal(`${modalHead('Faculty onboarded', esc(input.name))}<div class="list"><div class="item"><span class="item-ic ${r.tempPassword ? 'warn' : 'ok'}">${icon('lock', 16)}</span><div class="grow small">Login <code>${esc(r.login)}</code>${r.tempPassword ? ` \u00b7 temporary password <code>${esc(r.tempPassword)}</code><div class="tiny faint">Shown once. They choose a new password at first sign-in.</div>` : `<div class="tiny faint">They sign in with the one-time code sent to their mobile.</div>`}</div></div></div><div class="modal-foot"><button class="btn primary" data-act="close">Done</button></div>`);
-                    else
-                        toast('Faculty onboarded.', 'ok');
+                    const extra = r.login ? `<div class="list" style="margin-top:8px"><div class="item"><span class="item-ic ${r.tempPassword ? 'warn' : 'ok'}">${icon('lock', 16)}</span><div class="grow small">Login <code>${esc(r.login)}</code>${r.tempPassword ? ` \u00b7 temporary password <code>${esc(r.tempPassword)}</code><div class="tiny faint">Shown once. They choose a new password at first sign-in.</div>` : `<div class="tiny faint">They sign in with the one-time code sent to their mobile.</div>`}</div></div></div>` : '';
+                    staffIdCard({ id: r.staffId, name: input.name, desig: input.desig, dept: input.dept, phone: input.phone, type: input.type }, extra);
                 }
                 catch (e) {
                     return toast(esc(errMsg(e)), 'bad');
@@ -544,6 +542,8 @@ const portal = {
             if (r.ev)
                 toastEvent(r.ev);
             rerender();
+            if (r.id)
+                staffIdCard({ id: r.id, name: input.name, desig: input.desig, dept: input.dept, phone: input.phone, type: input.type });
         },
         evMod: (d, el) => { ui.evMod = el.value; rerender(); },
         ovMod: (d, el) => { ui.ovMod = el.value; rerender(); },

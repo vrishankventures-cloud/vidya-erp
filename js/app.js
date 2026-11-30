@@ -26,6 +26,7 @@ import teacher from './portals/teacher.js';
 import student from './portals/student.js';
 import parent from './portals/parent.js';
 import { boardById, BOARDS } from './boards.js';
+import { openIdCard } from './portals/shared.js';
 const PORTALS = { admin, school, teacher, student, parent };
 const DESC = {
     admin: 'School governance: modules, roles, geo-fences, board packs, workflows and audit.',
@@ -658,6 +659,7 @@ const GLOBAL = {
     },
     theme: () => { theme = theme === 'light' ? 'dark' : 'light'; localStorage.setItem(THEME_KEY, theme); applyTheme(); render(); },
     print: () => window.print(),
+    idCard: (d) => openIdCard(d.kind || '', d.id || ''),
     pwPeek: (_d, el) => {
         const input = el.parentElement?.querySelector('input');
         if (!input)

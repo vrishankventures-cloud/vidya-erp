@@ -284,3 +284,24 @@ select.input[multiple] option:checked { background: var(--pop); color: var(--pop
 .pw-eye { position: absolute; top: 0; right: 0; height: 100%; width: 40px; display: grid; place-items: center; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0; }
 .pw-eye:hover { color: var(--ink); }
 .pw-eye:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+/* ---------- identity cards ---------- */
+.idcard { width: 340px; max-width: 100%; margin: 0 auto; border: 2px solid var(--ink); background: var(--surface); }
+.idc-top { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+.idc-mark { flex: none; }
+.idc-school { display: block; font-size: 14px; line-height: 1.15; font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
+.idc-city { font-size: 11px; color: var(--muted); }
+.idc-band { background: var(--ink); color: var(--surface); font-size: 11px; letter-spacing: .12em; font-weight: 700; text-align: center; padding: 5px; }
+.idc-main { display: flex; align-items: center; gap: 14px; padding: 16px 14px 10px; }
+.idc-photo { flex: none; width: 76px; height: 92px; border: 2px solid var(--ink); display: grid; place-items: center; overflow: hidden; background: var(--surface-2); }
+.idc-photo img { width: 100%; height: 100%; object-fit: cover; }
+.idc-id { min-width: 0; }
+.idc-name { font-size: 19px; font-weight: 800; line-height: 1.1; }
+.idc-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.idc-kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; padding: 4px 16px 10px; font-size: 12px; }
+.idc-kv dt { color: var(--muted); }
+.idc-kv dd { margin: 0; font-weight: 600; text-align: right; }
+.idc-foot { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px dashed var(--line-2); }
+.idc-qr { flex: none; }
+.idc-no b { font-size: 12px; font-family: ui-monospace, monospace; }
+.idc-note { font-size: 10px; color: var(--faint); margin-top: 3px; }

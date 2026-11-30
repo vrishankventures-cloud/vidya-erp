@@ -1,5 +1,7 @@
 import { periodsFor, S, SCHOOL, AY, DAYS, staff, student, subjectAt, teacherFor, dayIdx, todayISO, nowHM, circularsFor, audienceLabel, me, demandsOf, lateFee } from '../store.js';
-import { icon, esc, inr, fdateY, ago, chip, empty, openModal, modalHead, monthName, card } from '../ui.js';
+import { icon, esc, inr, fdateY, ago, chip, empty, openModal, modalHead, monthName, card, avatar } from '../ui.js';
+import { schoolMark } from '../brand.js';
+import { qrSvg } from '../qr.js';
 export function fenceSVG(fences, pts = [], mePt = null) {
     const c = fences[0];
     if (!c)
@@ -113,4 +115,34 @@ export function feeSummary(sid) {
     const total = ds.reduce((a, d) => a + d.amount, 0);
     const overdue = ds.filter(d => feeStatus(d) === 'overdue');
     return { paid, total, overdue, overdueAmt: overdue.reduce((a, d) => a + d.amount + lateFee(d), 0), next: ds.find(d => d.status !== 'paid') };
+}
+// ---------- identity cards (faculty and students) ----------
+function idCardHtml(o) {
+    return `<div class="idcard print-area">
+    <div class="idc-top"><span class="idc-mark">${schoolMark(SCHOOL, 34)}</span><div style="min-width:0"><b class="idc-school">${esc(SCHOOL.name)}</b><div class="idc-city">${esc(SCHOOL.city)}${SCHOOL.state ? ', ' + esc(SCHOOL.state) : ''}</div></div></div>
+    <div class="idc-band">${o.kind === 'staff' ? 'STAFF IDENTITY CARD' : 'STUDENT IDENTITY CARD'} \u00b7 ${esc(AY)}</div>
+    <div class="idc-main"><div class="idc-photo">${o.photo ? `<img src="${esc(o.photo)}" alt="">` : avatar(o.name, 76)}</div><div class="idc-id"><div class="idc-name">${esc(o.name)}</div><div class="idc-sub">${esc(o.sub)}</div></div></div>
+    <dl class="idc-kv">${o.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    <div class="idc-foot"><div class="idc-qr">${qrSvg(`${SCHOOL.short} ${o.kind.toUpperCase()} ${o.cardNo} ${o.name}`, 76)}</div><div class="idc-no"><b>${esc(o.cardNo)}</b><div class="idc-note">Valid for the academic year. If found, please return it to the school office.</div></div></div>
+  </div>`;
+}
+const foot = `<div class="modal-foot"><button class="btn" data-act="close">Close</button><button class="btn primary" data-act="print">${icon('print', 16)} Print / PDF</button></div>`;
+export function staffIdCard(st, extra = '') {
+    const code = st.id.replace(/^stf_/, '').slice(0, 8).toUpperCase();
+    openModal(`${modalHead('ID card generated', esc(st.name))}${idCardHtml({ kind: 'staff', name: st.name, sub: `${st.desig ?? 'Staff'}${st.dept ? ' \u00b7 ' + st.dept : ''}`, rows: [['Staff ID', code], ['Category', st.type ?? 'Teaching'], ['Mobile', st.phone || '\u2014'], ['Joined', st.joined ? fdateY(st.joined) : fdateY(todayISO())]], cardNo: `${SCHOOL.short}/STF/${code}` })}${extra}${foot}`);
+}
+export function studentIdCard(s) {
+    openModal(`${modalHead('ID card generated', esc(s.name))}${idCardHtml({ kind: 'student', name: s.name, sub: `Class ${s.sec} \u00b7 Roll ${s.roll}`, photo: s.photo, rows: [['Admission no.', s.adm], ['Class & section', s.sec], ['Roll no.', String(s.roll)], ['Date of birth', s.dob ? fdateY(s.dob) : '\u2014'], ['Blood group', s.blood || '\u2014'], ['Guardian', s.guardian.name], ['Guardian mobile', s.guardian.phone]], cardNo: s.adm })}${foot}`);
+}
+export function openIdCard(kind, id) {
+    if (kind === 'staff') {
+        const st = S.staff.find(x => x.id === id);
+        if (st)
+            staffIdCard(st);
+    }
+    else {
+        const s = S.students.find(x => x.id === id);
+        if (s)
+            studentIdCard(s);
+    }
 }
