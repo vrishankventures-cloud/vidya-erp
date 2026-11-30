@@ -44,6 +44,8 @@ const I = {
     send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.7-1.5"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M10.6 6.1A10 10 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3 3.5M6.2 6.3A16 16 0 0 0 2 12s3.5 6 10 6a10 10 0 0 0 3.9-.8"/><path d="m3 3 18 18"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
     award: '<circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/>',
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
     wifi: '<path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0"/><circle cx="12" cy="19.5" r=".8"/>',
@@ -104,6 +106,8 @@ export function tabs(key, items, cur) {
 export const empty = (msg, ic = 'inbox') => `<div class="empty">${icon(ic, 24)}<p>${msg}</p></div>`;
 export const progress = (pct, tone = '') => `<div class="bar ${tone}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>`;
 export const toggle = (checked, attrs) => `<label class="switch"><input type="checkbox" ${checked ? 'checked' : ''} ${attrs}><span></span></label>`;
+/** Password field with a show/hide eye button. CSP-safe: the pwPeek action toggles it, no inline handler. */
+export const pwField = (label, name, autocomplete = 'current-password', attrs = 'required') => `<label class="field">${esc(label)}<span class="pw-wrap"><input class="input" type="password" name="${esc(name)}" autocomplete="${esc(autocomplete)}" ${attrs}><button type="button" class="pw-eye" data-act="pwPeek" aria-label="Show password" aria-pressed="false" tabindex="-1">${icon('eye', 18)}</button></span></label>`;
 export const card = (title, body, right = '', cls = '') => `<section class="card ${cls}">${title ? `<div class="card-head"><h3>${title}</h3>${right}</div>` : ''}${body}</section>`;
 // ---------- toasts ----------
 export function toast(msg, kind = 'ok', ms = 3400) {

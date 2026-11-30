@@ -15,9 +15,9 @@ import './admissions.js'; // pipeline, offers, seats, documents, gate
 import { renderApply, renderTrack } from './portals/publicadm.js';
 import { emergencyBanner, comActions } from './portals/comui.js';
 import { load, S, commit, subscribe, USERS, SCHOOL, AY, A, resetDemo, me, currentUser, can, holdersOfRole, STAFF_PORTALS, useState, classOfSection } from './store.js';
-import { loadPlatform, onPlatformChange, activeTenant, setActive, P, VENDOR, setPlatformState } from './platform.js';
-import { server, detectServer, fetchMe, fetchPlatform, loadSchool, routeActionsToServer, openStream, portalOf, login as apiLogin, requestOtp, verifyOtp, logout as apiLogout, changePassword, errMsg, verifyCode, mfaVerify, mfaSetup, mfaEnable, mfaDisable, flushPunches } from './api.js';
-import { ask, ui, hooks, icon, esc, avatar, ago, toast, openModal, closeModal, modalHead, chip } from './ui.js';
+import { loadPlatform, onPlatformChange, activeTenant, setActive, P, VENDOR, setPlatformState, onboard } from './platform.js';
+import { server, detectServer, fetchMe, fetchPlatform, loadSchool, routeActionsToServer, openStream, portalOf, login as apiLogin, signupSchool, requestOtp, verifyOtp, logout as apiLogout, changePassword, errMsg, verifyCode, mfaVerify, mfaSetup, mfaEnable, mfaDisable, flushPunches } from './api.js';
+import { ask, ui, hooks, icon, esc, avatar, ago, toast, openModal, closeModal, modalHead, chip, pwField } from './ui.js';
 import { schoolLockup, schoolMark, vendorLockup } from './brand.js';
 import { consoleNav, consoleActions } from './vendor/console.js';
 import admin from './portals/admin.js';
@@ -25,7 +25,7 @@ import school from './portals/school.js';
 import teacher from './portals/teacher.js';
 import student from './portals/student.js';
 import parent from './portals/parent.js';
-import { boardById } from './boards.js';
+import { boardById, BOARDS } from './boards.js';
 const PORTALS = { admin, school, teacher, student, parent };
 const DESC = {
     admin: 'School governance: modules, roles, geo-fences, board packs, workflows and audit.',
@@ -142,12 +142,23 @@ function render() {
             renderTrack(root, route.view, route.rest[0] ?? '');
         return;
     }
+    if (r === 'signup') {
+        closeModal();
+        document.documentElement.dataset.portal = 'login';
+        setBranding(true);
+        root.innerHTML = signupView();
+        return;
+    }
+    if (r === 's') {
+        renderSchoolEntry(route.view);
+        return;
+    }
     if (server.on) {
         const u = server.user;
         document.documentElement.dataset.portal = 'login';
         if (!u) {
             setBranding(true);
-            root.innerHTML = serverSignInView();
+            root.innerHTML = serverSignInView(r === 'platform' ? 'platform' : undefined);
             return;
         }
         if (u.mustChangePassword) {
@@ -317,7 +328,7 @@ function schoolsView() {
         ${schoolMark(t, 40)}<span class="grow"><b style="display:block;font-size:15px;line-height:20px;font-weight:650">${esc(t.name)}</b><span class="small muted">${esc(t.city)}, ${esc(t.state)} · ${esc(t.board)}</span></span>
         ${t.status === 'active' ? '' : chip(t.status === 'trial' ? 'Trial' : 'Suspended', t.status === 'trial' ? 'info' : 'bad')}${icon('chev', 16)}</button>`).join('')}
     </section>
-    <footer class="login-foot"><span class="powered">Staff of ${esc(VENDOR.name)}?</span><a class="btn sm" href="#/platform">${icon('layers', 14)} Platform console</a></footer>
+    <footer class="login-foot"><div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn sm primary" href="#/signup">${icon('plus', 14)} Sign up your school</a><a class="btn sm" href="#/platform">${icon('layers', 14)} Platform console</a></div></footer>
   </div></div>`;
 }
 function suspendedView() {
@@ -326,11 +337,12 @@ function suspendedView() {
     <a class="btn" href="#/schools" style="width:max-content">${icon('chevL', 14)} All schools</a></div></div>`;
 }
 // ---------- server mode: sign-in, account, errors ----------
-function serverSignInView() {
+function serverSignInView(ctx) {
     const otp = ui.otpStep;
+    const platform = ctx === 'platform';
     return `<div class="login"><div class="login-wrap" style="width:min(420px,100%)">
-    <header class="login-head"><div class="lockup"><span class="mark" style="width:32px;height:32px">${icon('cap', 18)}</span><div class="lockup-text"><b>Vidya ERP</b><span>by ${esc(VENDOR.name)}</span></div></div>${themeBtn()}</header>
-    <section class="login-intro"><h1>Sign in</h1><p class="muted">Use the login your school gave you.</p></section>
+    <header class="login-head"><div class="lockup"><span class="mark" style="width:32px;height:32px">${icon(platform ? 'layers' : 'cap', 18)}</span><div class="lockup-text"><b>Vidya ERP</b><span>by ${esc(VENDOR.name)}</span></div></div>${themeBtn()}</header>
+    <section class="login-intro"><h1>${platform ? 'Vrishank Ventures platform' : 'Sign in'}</h1><p class="muted">${platform ? 'Sign in to manage the schools on Vidya ERP.' : ctx ? `Signing in to ${esc(ctx)}.` : 'Use the login your school gave you.'}</p></section>
     ${ui.mfaStep ? `<form class="card stack" data-form="srvMfa"><p class="small muted" style="margin:0">Two-step sign-in is on for this account. Open your authenticator app and enter the 6-digit code for <b>Vidya ERP</b>.</p>
         <label class="field">Authenticator code<input class="input mono" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus></label>
         <button class="btn primary block">Verify and sign in</button><button type="button" class="btn ghost sm" data-act="ui" data-k="mfaStep" data-v="">Start again</button></form>` : `
@@ -342,16 +354,69 @@ function serverSignInView() {
             <button class="btn primary block">Verify and sign in</button><button type="button" class="btn ghost sm" data-act="ui" data-k="otpStep" data-v="">Use a different login</button></form>`
             : `<form class="card stack" data-form="srvOtpSend"><label class="field">Login, mobile or email<input class="input" name="login" autocomplete="username" required autofocus></label><button class="btn primary block">Send code</button></form>`)
         : `<form class="card stack" data-form="srvLogin"><label class="field">Login<input class="input" name="login" autocomplete="username" required autofocus></label>
-          <label class="field">Password<input class="input" type="password" name="password" autocomplete="current-password" required></label>
+          ${pwField('Password', 'password', 'current-password')}
           <button class="btn primary block">Sign in</button></form>`}`}
-    <footer class="login-foot"><span class="powered"><b>Vidya ERP</b> by ${esc(VENDOR.name)}</span></footer>
+    <footer class="login-foot"><span class="powered"><b>Vidya ERP</b> by ${esc(VENDOR.name)}</span>${platform ? `<a class="btn sm" href="#/signup">${icon('plus', 14)} Sign up your school</a>` : ''}</footer>
+  </div></div>`;
+}
+// School entry URL (#/s/<slug>): select that school, then show its sign-in.
+function renderSchoolEntry(slug) {
+    closeModal();
+    document.documentElement.dataset.portal = 'login';
+    if (server.on) {
+        if (server.user) {
+            location.hash = `#/${portalOf(server.user, server.user.kind === 'platform' ? null : S)}`;
+            return;
+        }
+        setBranding(true);
+        root.innerHTML = serverSignInView(slug);
+        return;
+    }
+    const t = P.tenants.find(x => x.tenantId === slug);
+    if (!t) {
+        toast('That school link is not valid.', 'bad');
+        location.hash = '#/schools';
+        return;
+    }
+    if (activeTenant().tenantId !== t.tenantId) {
+        setActive(t.tenantId);
+        load(t);
+    }
+    setBranding(false);
+    root.innerHTML = signInView();
+}
+// Public school self-signup (#/signup): create a school and start a free trial.
+function signupView() {
+    const boards = BOARDS.map(b => `<option value="${esc(b.id)}" ${b.id === 'CBSE' ? 'selected' : ''}>${esc(b.short)} — ${esc(b.name)}</option>`).join('');
+    return `<div class="login"><div class="login-wrap" style="width:min(520px,100%)">
+    <header class="login-head"><a class="btn ghost sm" href="#/schools">${icon('chevL', 14)} Back</a>${themeBtn()}</header>
+    <section class="login-intro"><h1>Sign up your school</h1><p class="muted">Create your school on Vidya ERP and start a free 30-day trial. You become its administrator.</p></section>
+    <form class="card stack" data-form="signup" autocomplete="off">
+      <div class="form-grid">
+        <label class="field full">School name<input class="input" name="name" required autofocus></label>
+        <label class="field">Short name<input class="input" name="short" placeholder="e.g. GPS"></label>
+        <label class="field">Board<select class="input" name="board">${boards}</select></label>
+        <label class="field">City<input class="input" name="city" required></label>
+        <label class="field">State / UT<input class="input" name="state" required></label>
+      </div>
+      <div style="height:1px;background:var(--line);margin:4px 0"></div>
+      <div class="form-grid">
+        <label class="field full">Your name (administrator)<input class="input" name="adminName" autocomplete="name" required></label>
+        <label class="field">Email<input class="input" type="email" name="adminEmail" autocomplete="email" required></label>
+        <label class="field">Mobile<input class="input" name="adminPhone" inputmode="tel" autocomplete="tel"></label>
+      </div>
+      ${pwField('Choose a password', 'password', 'new-password', 'required minlength="8"')}
+      <p class="tiny faint" style="margin:0">At least 8 characters, with letters and a number.</p>
+      <button class="btn primary block">Create school &amp; start trial</button>
+    </form>
+    <footer class="login-foot"><span class="powered">Already have an account? <a href="#/">Sign in</a></span></footer>
   </div></div>`;
 }
 const tabsHtml = (cur) => `<div class="tabs"><button class="tab ${cur === 'pw' ? 'active' : ''}" data-act="ui" data-k="signInMode" data-v="pw">Password</button><button class="tab ${cur === 'otp' ? 'active' : ''}" data-act="ui" data-k="signInMode" data-v="otp">One-time code</button></div>`;
 function pwForm(forced) {
-    return `<form class="card stack" data-form="srvChangePw"><label class="field">Current password<input class="input" type="password" name="current" autocomplete="current-password" required></label>
-      <label class="field">New password<input class="input" type="password" name="next" autocomplete="new-password" minlength="8" required></label>
-      <label class="field">Repeat new password<input class="input" type="password" name="again" autocomplete="new-password" minlength="8" required></label>
+    return `<form class="card stack" data-form="srvChangePw">${pwField('Current password', 'current', 'current-password')}
+      ${pwField('New password', 'next', 'new-password', 'required minlength="8"')}
+      ${pwField('Repeat new password', 'again', 'new-password', 'required minlength="8"')}
       <p class="tiny faint" style="margin:0">At least 8 characters, with letters and a number.</p>
       <button class="btn primary block">Save password</button>${forced ? '<button type="button" class="btn ghost sm" data-act="logout">Sign out</button>' : ''}</form>`;
 }
@@ -516,6 +581,43 @@ const GLOBAL = {
     },
     theme: () => { theme = theme === 'light' ? 'dark' : 'light'; localStorage.setItem(THEME_KEY, theme); applyTheme(); render(); },
     print: () => window.print(),
+    pwPeek: (_d, el) => {
+        const input = el.parentElement?.querySelector('input');
+        if (!input)
+            return;
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        el.setAttribute('aria-pressed', String(show));
+        el.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        el.innerHTML = icon(show ? 'eyeOff' : 'eye', 18);
+    },
+    signup: async (fd) => {
+        const s = (k) => String(fd[k] ?? '').trim();
+        if (!s('name') || !s('city') || !s('state') || !s('adminName') || !s('adminEmail'))
+            return toast('Fill in the school and administrator details.', 'bad');
+        const pw = s('password');
+        if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw))
+            return toast('Password: at least 8 characters, with letters and a number.', 'bad');
+        if (server.on) {
+            try {
+                await signupSchool({ name: s('name'), short: s('short'), city: s('city'), state: s('state'), board: s('board'), adminName: s('adminName'), adminEmail: s('adminEmail'), adminPhone: s('adminPhone'), password: pw });
+                toast('School created — signing you in…', 'ok');
+                location.hash = '#/';
+                location.reload();
+            }
+            catch (e) {
+                return toast(esc(errMsg(e)), 'bad');
+            }
+            return;
+        }
+        if (P.tenants.some(t => t.name.toLowerCase() === s('name').toLowerCase()))
+            return toast('A school with this name already exists.', 'bad');
+        const t = onboard({ name: s('name'), short: s('short'), city: s('city'), state: s('state'), board: s('board') || 'CBSE', org: '', affiliation: '', udise: '', logo: '', plan: 'growth', seats: 300, trial: true, adminName: s('adminName'), adminEmail: s('adminEmail'), adminPhone: s('adminPhone'), modules: [], sample: true });
+        setActive(t.tenantId);
+        load(t);
+        toast(`${t.name} created — explore your new school`, 'ok');
+        location.hash = `#/s/${t.tenantId}`;
+    },
     notifs: () => notifPanel(),
     close: (_d, el) => { closeModal(); const href = el.getAttribute('href'); if (el.tagName === 'A' && href)
         location.hash = href; },

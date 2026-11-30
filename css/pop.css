@@ -277,3 +277,10 @@ select.input[multiple] option:checked { background: var(--pop); color: var(--pop
 }
 /* date and month pickers shrink to their column instead of spilling past it */
 .field { min-width: 0; } .field > .input, .form-grid .input { min-width: 0; max-width: 100%; }
+
+/* ---------- password field with show/hide eye ---------- */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap > .input { width: 100%; padding-right: 44px; }
+.pw-eye { position: absolute; top: 0; right: 0; height: 100%; width: 40px; display: grid; place-items: center; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0; }
+.pw-eye:hover { color: var(--ink); }
+.pw-eye:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }

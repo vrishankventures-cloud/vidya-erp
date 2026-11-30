@@ -207,6 +207,8 @@ function applyPatch(doc, ops) {
 // ---------- platform (Vrishank Ventures) ----------
 export const fetchPlatform = () => api('/api/platform');
 export const onboardRemote = (input) => api('/api/platform/tenants', input);
+/** Public school self-signup: creates a trial school + admin and signs the admin in. */
+export const signupSchool = (input) => api('/api/auth/signup/school', input);
 export const savePlanRemote = (p) => api('/api/platform/plans', { plan: p });
 export const updateTenantRemote = (id, patch) => api(`/api/platform/tenants/${encodeURIComponent(id)}`, patch, 'PATCH');
 export const createOrder = (demandIds) => api('/api/school/payments/order', { demandIds });
