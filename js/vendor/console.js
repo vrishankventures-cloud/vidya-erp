@@ -62,6 +62,7 @@ function onboardView() {
     <div class="steps">
       <section class="step"><div><h3>1. School details</h3><p>As registered with the board.</p></div>
         <div class="form-grid">
+          ${P.tenants.length ? `<label class="field full">Branch of an existing school<select class="input" name="branchOf" data-change="obBranch"><option value="">New independent school</option>${P.tenants.map(t => `<option value="${esc(t.tenantId)}">${esc(t.name)}</option>`).join('')}</select><span class="tiny faint">Opening another branch? Pick the school to copy its trust, board, location and administrator — then just add the branch name and campus.</span></label>` : ''}
           <label class="field full">School name<input class="input" name="name" required maxlength="80" placeholder="e.g. Riverside Public School" data-input="obPrev" data-k="obName" value="${esc(ui.obName || '')}"></label>
           <label class="field">Short name<input class="input" name="short" maxlength="28" placeholder="e.g. Riverside" data-input="obPrev" data-k="obShort" value="${esc(ui.obShort || '')}"></label>
           <label class="field">State / UT<select class="input" name="state" required data-change="obState"><option value="">Choose…</option>${STATES_UTS.map(x => `<option ${x === '' ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
@@ -315,6 +316,44 @@ export const consoleActions = {
     obClearLogo: () => { ui.obLogo = ''; refreshPreview(); rerenderKeepForm(); },
     obPlan: (_d, el) => { const box = document.getElementById('obModules'); if (box)
         box.innerHTML = moduleChecks(plan(el.value).modules); refreshPrice(el.form); },
+    // Branch of an existing school: copy the parent's shared details into the onboarding form.
+    obBranch: (_d, el) => {
+        const f = el.form;
+        const t = P.tenants.find(x => x.tenantId === el.value);
+        if (!f || !t)
+            return;
+        const set = (n, v) => { const e = f.querySelector(`[name="${n}"]`); if (e)
+            e.value = v; };
+        set('org', t.org);
+        set('state', t.state);
+        set('city', t.city);
+        set('affiliation', t.affiliation || '');
+        set('adminName', t.admin.name);
+        set('adminEmail', t.admin.email);
+        set('adminPhone', t.admin.phone);
+        const b = f.querySelector('select[name=board]');
+        if (b) {
+            b.innerHTML = boardOptions(t.board, t.state);
+            b.value = boardById(t.board).id;
+        }
+        const pr = f.querySelector(`input[name=plan][value="${t.plan}"]`);
+        if (pr)
+            pr.checked = true;
+        if (t.schoolType)
+            set('schoolType', t.schoolType);
+        const box = document.getElementById('obModules');
+        if (box)
+            box.innerHTML = moduleChecks(plan(t.plan).modules);
+        const nameEl = f.querySelector('[name="name"]');
+        if (nameEl && !nameEl.value) {
+            nameEl.value = `${t.name} — `;
+            ui.obName = `${t.name} — `;
+            ui.obShort = t.short;
+            refreshPreview();
+        }
+        refreshPrice(f);
+        toast(`Copied details from ${t.name}. Add the branch name and campus.`, 'info');
+    },
     obPrice: (_d, el) => refreshPrice(el.form),
     ...planActions,
     onboard: async (fd) => {

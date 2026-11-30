@@ -296,7 +296,7 @@ function shell(o) {
         ${o.actions}
       </header>
       ${navigator.onLine ? '' : `<div class="notice warn">${icon('wifi', 16)}<div>You are offline. Changes are saved on this device.</div></div>`}
-      ${o.base !== 'platform' ? emergencyBanner() : ''}
+      ${o.base !== 'platform' && o.base !== 'vidya' ? emergencyBanner() : ''}
       <section class="view ${enter ? 'enter' : ''}" id="view">${o.body}</section>
     </main>
     <nav class="bottomnav" aria-label="Quick navigation">
@@ -740,10 +740,10 @@ const GLOBAL = {
     close: (_d, el) => { closeModal(); const href = el.getAttribute('href'); if (el.tagName === 'A' && href)
         location.hash = href; },
     more: () => {
-        const items = route.portal === 'platform' ? consoleNav : isPortal(route.portal) ? navFor(PORTALS[route.portal]) : [];
+        const items = (route.portal === 'platform' || route.portal === 'vidya') ? consoleNav : isPortal(route.portal) ? navFor(PORTALS[route.portal]) : [];
         const base = route.portal;
-        openModal(`${modalHead(route.portal === 'platform' ? 'Platform console' : `${PORTALS[route.portal]?.label ?? ''} portal`, 'All sections')}<div class="sheet-nav">${items.map(n => `<a href="#/${base}/${n.id}" data-act="close" class="${route.view === n.id ? 'active' : ''}">${icon(n.icon, 20)}<span>${esc(n.label)}</span></a>`).join('')}</div>
-      ${route.portal === 'platform' ? '' : `<div class="row" style="margin-top:16px"><button class="btn block" data-act="switch">${icon('refresh', 16)} Switch portal</button></div>`}`);
+        openModal(`${modalHead((route.portal === 'platform' || route.portal === 'vidya') ? 'Platform console' : `${PORTALS[route.portal]?.label ?? ''} portal`, 'All sections')}<div class="sheet-nav">${items.map(n => `<a href="#/${base}/${n.id}" data-act="close" class="${route.view === n.id ? 'active' : ''}">${icon(n.icon, 20)}<span>${esc(n.label)}</span></a>`).join('')}</div>
+      ${(route.portal === 'platform' || route.portal === 'vidya') ? '' : `<div class="row" style="margin-top:16px"><button class="btn block" data-act="switch">${icon('refresh', 16)} Switch portal</button></div>`}`);
     },
     ui: (d) => { if (d.k)
         ui[d.k] = d.v; render(); },
@@ -766,7 +766,7 @@ const GLOBAL = {
         render();
     } },
 };
-const actions = () => ({ ...GLOBAL, ...SERVER_ACTIONS, emAck: comActions.emAck, pushOn: comActions.pushOn, ...(route.portal === 'platform' ? consoleActions : isPortal(route.portal) ? PORTALS[route.portal].actions : {}) });
+const actions = () => ({ ...GLOBAL, ...SERVER_ACTIONS, emAck: comActions.emAck, pushOn: comActions.pushOn, ...((route.portal === 'platform' || route.portal === 'vidya') ? consoleActions : isPortal(route.portal) ? PORTALS[route.portal].actions : {}) });
 const targetEl = (e) => e.target instanceof Element ? e.target : null;
 document.addEventListener('click', e => {
     const el = targetEl(e)?.closest('[data-act]');
