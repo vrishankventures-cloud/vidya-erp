@@ -1,6 +1,6 @@
 // Vidya ERP service worker — precaches the app shell; network-first for same-origin
 // requests (so deploys arrive immediately) with the cache as the offline fallback.
-const VERSION = 'vidya-erp-v20.0.20';
+const VERSION = 'vidya-erp-v20.0.21';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './css/pop.css',
   './js/theme-init.js', './js/app.js', './js/store.js', './js/ui.js', './js/brand.js', './js/guard.js', './js/api.js', './js/platform.js', './js/ops.js', './js/fees.js', './js/attn.js', './js/finance.js', './js/workflow.js', './js/comms.js', './js/academic.js', './js/admissions.js', './js/packs.js', './js/promotion.js', './js/exams.js', './js/payroll.js', './js/lessons.js', './js/inbox.js', './js/transport.js', './js/library.js', './js/portals/tranui.js', './js/portals/lessonui.js', './js/portals/hrui.js', './js/qr.js', './js/portals/examui.js', './js/portals/promoui.js', './js/portals/packui.js', './js/vendor/packs.js', './js/portals/admui.js', './js/portals/publicadm.js', './js/portals/acadui.js', './js/portals/comui.js', './js/portals/approvals.js', './js/portals/finui.js', './js/boards.js', './js/vendor/console.js',

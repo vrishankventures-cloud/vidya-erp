@@ -18,6 +18,12 @@ export const STANDARD_CLASSES = [
     { id: 'nur', name: 'Nursery', level: -2, wing: 'Pre-primary', tuition: 15000, code: 'NUR' },
     { id: 'lkg', name: 'LKG', level: -1, wing: 'Pre-primary', tuition: 16500, code: 'LKG' },
     { id: 'ukg', name: 'UKG', level: 0, wing: 'Pre-primary', tuition: 16500, code: 'UKG' },
+    // Preschool programme presets (e.g. EuroKids-style). Offered when adding a class, but not
+    // seeded into the K-12 demo school and not part of the bulk "add standard classes".
+    { id: 'pg', name: 'Play Group', level: -4, wing: 'Pre-primary', tuition: 15000, code: 'PG', program: true },
+    { id: 'eknur', name: 'Nursery (programme)', level: -3, wing: 'Pre-primary', tuition: 15000, code: 'EKN', program: true },
+    { id: 'ejr', name: 'Euro Junior', level: -2, wing: 'Pre-primary', tuition: 16500, code: 'EJR', program: true },
+    { id: 'esr', name: 'Euro Senior', level: -1, wing: 'Pre-primary', tuition: 16500, code: 'ESR', program: true },
     ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => ({
         id: `c${n}`, name: `Class ${n}`, level: n, wing: (n <= 5 ? 'Primary' : n <= 8 ? 'Middle' : 'Secondary'),
         tuition: n <= 5 ? 18000 : n <= 7 ? 21000 : n === 8 ? 24000 : 27000, code: String(n),
@@ -34,7 +40,7 @@ export function sectionId(c, letter) {
     return `${std ? std.code : (c.code || c.id.toUpperCase())}-${letter}`;
 }
 export function defaultClasses() {
-    return STANDARD_CLASSES.map(c => ({
+    return STANDARD_CLASSES.filter(c => !c.program).map(c => ({
         id: c.id, name: c.name, level: c.level, wing: c.wing, tuition: c.tuition,
         sections: (SEEDED_SECTIONS[c.id] || []).map(l => { const id = sectionId(c, l); return { id, name: l, capacity: 40, slot: SEEDED_IDS.indexOf(id) }; }),
     }));

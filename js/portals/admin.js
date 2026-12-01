@@ -239,8 +239,8 @@ function classes() {
     const secs = all.flatMap(c => c.sections);
     const seats = secs.reduce((a, x) => a + x.capacity, 0);
     const enrolled = secs.reduce((a, x) => a + studentsOf(x.id).length, 0);
-    const missing = STANDARD_CLASSES.filter(c => !S.classes.some(x => x.id === c.id));
-    return `${pageHead('Classes & sections', 'Pre-Nursery to Class 10. Create classes, add sections, and set each section’s capacity and class teacher.', `${missing.length ? `<button class="btn" data-act="restoreStd">${icon('refresh', 16)} Add ${missing.length} standard class(es)</button>` : ''}<button class="btn primary" data-act="newClass">${icon('plus', 16)} Add class</button>`)}
+    const missing = STANDARD_CLASSES.filter(c => !c.program && !S.classes.some(x => x.id === c.id));
+    return `${pageHead('Classes & sections', 'Pre-Nursery to Class 10, plus preschool programmes (Play Group, Nursery, Euro Junior, Euro Senior). Create classes, add sections, and set each section’s capacity and class teacher.', `${missing.length ? `<button class="btn" data-act="restoreStd">${icon('refresh', 16)} Add ${missing.length} standard class(es)</button>` : ''}<button class="btn primary" data-act="newClass">${icon('plus', 16)} Add class</button>`)}
   <div class="grid g4">
     ${kpi('Classes', all.length, `${all.filter(c => c.sections.length).length} with sections`, 'cap')}
     ${kpi('Sections', secs.length, `${secs.filter(x => classTeacherOf(x.id)).length} with a class teacher`, 'grid')}
@@ -275,18 +275,21 @@ function levelAfter(afterId) {
     return next ? (sorted[i].level + next.level) / 2 : sorted[i].level + 1;
 }
 function classModal() {
-    const missing = STANDARD_CLASSES.filter(c => !S.classes.some(x => x.id === c.id));
-    openModal(`${modalHead('Add class', 'A standard class from Pre-Nursery to Class 10, or a custom one')}
+    const avail = STANDARD_CLASSES.filter(c => !S.classes.some(x => x.id === c.id));
+    const stdAvail = avail.filter(c => !c.program);
+    const progAvail = avail.filter(c => c.program);
+    const stdOpt = (c) => `<option value="${c.id}" data-fee="${c.tuition}">${esc(c.name)} · ${c.wing}</option>`;
+    openModal(`${modalHead('Add class', 'A standard class from Pre-Nursery to Class 10, a preschool programme, or a custom one')}
   <form class="stack" data-form="createClass">
-    <div class="tabs" role="radiogroup">${missing.length ? '<label class="tab active" style="display:inline-flex;align-items:center;gap:6px"><input type="radio" name="kind" value="std" checked data-change="classKind" class="check"> Standard</label>' : ''}<label class="tab ${missing.length ? '' : 'active'}" style="display:inline-flex;align-items:center;gap:6px"><input type="radio" name="kind" value="custom" ${missing.length ? '' : 'checked'} data-change="classKind" class="check"> Custom</label></div>
-    <div id="stdFields" ${missing.length ? '' : 'hidden'}><label class="field">Class<select class="input" name="stdId" data-change="stdPick">${missing.map(c => `<option value="${c.id}" data-fee="${c.tuition}">${esc(c.name)} · ${c.wing}</option>`).join('')}</select></label></div>
-    <div id="customFields" class="form-grid" ${missing.length ? 'hidden' : ''}>
+    <div class="tabs" role="radiogroup">${avail.length ? '<label class="tab active" style="display:inline-flex;align-items:center;gap:6px"><input type="radio" name="kind" value="std" checked data-change="classKind" class="check"> Standard</label>' : ''}<label class="tab ${avail.length ? '' : 'active'}" style="display:inline-flex;align-items:center;gap:6px"><input type="radio" name="kind" value="custom" ${avail.length ? '' : 'checked'} data-change="classKind" class="check"> Custom</label></div>
+    <div id="stdFields" ${avail.length ? '' : 'hidden'}><label class="field">Class<select class="input" name="stdId" data-change="stdPick">${stdAvail.map(stdOpt).join('')}${progAvail.length ? `<optgroup label="Preschool programmes">${progAvail.map(stdOpt).join('')}</optgroup>` : ''}</select></label></div>
+    <div id="customFields" class="form-grid" ${avail.length ? 'hidden' : ''}>
       <label class="field">Class name<input class="input" name="name" maxlength="40" placeholder="e.g. Playgroup"></label>
       <label class="field">Wing<select class="input" name="wing">${WINGS.map(w => `<option>${w}</option>`).join('')}</select></label>
       <label class="field full">Comes after<select class="input" name="after"><option value="">Before all classes</option>${S.classes.slice().sort((a, b) => a.level - b.level).map(c => `<option value="${c.id}" ${c.id === 'ukg' ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
     </div>
     <div class="form-grid">
-      <label class="field">Tuition per quarter (₹)<input class="input" type="number" name="tuition" min="0" step="500" value="${missing[0]?.tuition ?? 18000}" required></label>
+      <label class="field">Tuition per quarter (₹)<input class="input" type="number" name="tuition" min="0" step="500" value="${avail[0]?.tuition ?? 18000}" required></label>
       <label class="field">Sections to create<select class="input" name="sections">${[0, 1, 2, 3, 4, 5, 6].map(n => `<option ${n === 1 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="field">Capacity per section<input class="input" type="number" name="capacity" min="1" max="80" value="40" required></label>
     </div>
@@ -448,7 +451,7 @@ const portal = {
             closeModal();
             toastEvent(ev);
         },
-        restoreStd: () => { STANDARD_CLASSES.filter(c => !S.classes.some(x => x.id === c.id)).forEach(c => A.addClass({ stdId: c.id, tuition: c.tuition, sections: 0, capacity: 40 })); toast('Standard classes added. Add sections to open them for admissions.'); },
+        restoreStd: () => { STANDARD_CLASSES.filter(c => !c.program && !S.classes.some(x => x.id === c.id)).forEach(c => A.addClass({ stdId: c.id, tuition: c.tuition, sections: 0, capacity: 40 })); toast('Standard classes added. Add sections to open them for admissions.'); },
         addSection: (d) => { const c = S.classes.find(x => x.id === d.id); const ev = A.addSection(d.id || '', c?.sections[0]?.capacity ?? 40); if (ev)
             toastEvent(ev); },
         editSection: (d) => sectionModal(d.id || ''),
