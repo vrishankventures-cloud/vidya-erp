@@ -231,6 +231,30 @@ export const AD = {
         commit();
         return { ev };
     },
+    /** Book a pre-primary trial class for the child and add a follow-up for that day. */
+    bookTrial(id, date, time, note) {
+        const e = enq(id);
+        if (e.stage === 'Admitted')
+            return { error: 'The child is already admitted.' };
+        if (!date || date < todayISO())
+            return { error: 'Pick today or a later date for the trial class.' };
+        e.trial = { date, time: time || '10:00', note: (note || '').trim() || undefined, by: actorName(), at: Date.now() };
+        (e.followUps ||= []).push({ id: uid('fu'), due: date, note: `Trial class${note.trim() ? `: ${note.trim()}` : ''}`, by: actorName(), at: Date.now() });
+        if (e.counsellor)
+            notify(e.counsellor, 'Trial class booked', `${e.child} · ${dfmt(date)} ${time || ''}`.trim(), 'calendar', 'school/admissions');
+        const ev = emit('TrialBooked', `${e.child} · ${dfmt(date)} ${time || ''}`.trim(), ['Trial class added to the admissions record', 'Follow-up created for that day']);
+        commit();
+        return { ev };
+    },
+    markTrial(id, attended) {
+        const e = enq(id);
+        if (!e.trial)
+            return { error: 'No trial class is booked.' };
+        e.trial.attended = attended;
+        const ev = emit('TrialOutcome', `${e.child} · ${attended ? 'attended the trial' : 'did not attend'}`, ['Noted on the admissions record']);
+        commit();
+        return { ev };
+    },
     /** Application form (desk or the family's tracking link). */
     apply(id, form) {
         const e = enq(id);
@@ -434,6 +458,7 @@ export const AD = {
             return { error: 'Give a reason.' };
         const held = holdsSeat(e);
         e.status = 'withdrawn';
+        e.lostReason = reason.trim();
         e.notes = (e.notes ? e.notes + '\n' : '') + `Withdrawn: ${reason.trim()}`;
         const more = held ? promoteWaitlist(classOfEnq(e).id) : [];
         const ev = emit('ApplicationWithdrawn', `${e.child} · ${reason.trim()}`, [held ? 'Seat released' : 'Removed from the pipeline', ...more]);
@@ -450,6 +475,7 @@ export const AD = {
             return { error: 'You can’t decide applications.' };
         const held = holdsSeat(e);
         e.status = 'rejected';
+        e.lostReason = reason.trim();
         e.notes = (e.notes ? e.notes + '\n' : '') + `Not offered: ${reason.trim()}`;
         tellFamily(e, 'Application update', `We are unable to offer ${e.child} a seat this year. ${reason.trim()}`);
         const more = held ? promoteWaitlist(classOfEnq(e).id) : [];

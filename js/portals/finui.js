@@ -1,4 +1,4 @@
-import { S, can, student, todayISO, lateFee, fyOf, actorName } from '../store.js';
+import { S, SCHOOL, can, student, todayISO, lateFee, fyOf, actorName } from '../store.js';
 import { FN, balances, fyRange, currentFY, ledgerCSV, holdFor } from '../finance.js';
 import { ui, icon, esc, inr, fdate, ago, chip, card, tabs, empty, toast, toastEvent, rerender, openModal, closeModal, modalHead, downloadCSV, ask, kpi } from '../ui.js';
 import { parseCSV } from './docs.js';
@@ -128,6 +128,49 @@ export function collectionsTab() {
     ${f.rteClaims.length ? `<div class="list" style="margin-top:12px">${f.rteClaims.map(c => `<div class="item"><div class="grow"><div class="t small">${esc(c.fy)} · ${c.students.length} children · ${inr(c.amount)}</div><div class="s">${esc(c.ref)} · filed ${fdate(c.filedOn)}${c.received ? ` · received ${inr(c.received.amount)} on ${fdate(c.received.on)}` : ''}</div></div>${!c.received && can('fees', 'edit') ? `<button class="btn sm" data-act="rteRecv" data-id="${c.id}">Record receipt</button>` : c.received ? chip('Received', 'ok') : chip('Filed', 'warn')}</div>`).join('')}</div>` : ''}`)}
   </div>`;
 }
+// ---------- fee reports & cash control ----------
+const monthStart = () => todayISO().slice(0, 8) + '01';
+const rpRange = () => [ui.rpFrom || monthStart(), ui.rpTo || todayISO()];
+const rpReceipts = () => { const [from, to] = rpRange(); return S.receipts.filter(r => r.date >= from && r.date <= to); };
+export function reportsTab() {
+    const [from, to] = rpRange();
+    const recs = rpReceipts();
+    const good = recs.filter(valid);
+    const byMode = {};
+    good.forEach(r => { const m = r.mode || 'Cash'; (byMode[m] ||= { n: 0, amt: 0 }); byMode[m].n++; byMode[m].amt += r.amount; });
+    const online = good.filter(r => r.online);
+    const cash = good.filter(r => (r.mode || 'Cash') === 'Cash');
+    const cancelled = recs.filter(r => !valid(r));
+    const dueDemands = S.demands.filter(d => d.status !== 'paid' && d.due < todayISO()).sort((a, b) => a.due.localeCompare(b.due));
+    const total = good.reduce((a, r) => a + r.amount, 0);
+    return `<div class="row wrap" style="margin-bottom:16px;gap:8px"><label class="field" style="width:auto">From<input class="input" type="date" value="${from}" max="${todayISO()}" data-change="rpFrom"></label><label class="field" style="width:auto">To<input class="input" type="date" value="${to}" max="${todayISO()}" data-change="rpTo"></label><button class="btn sm" data-act="depositSlip" style="align-self:end">${icon('rupee', 14)} Bank deposit slip</button></div>
+  <div class="grid g4">${kpi('Collected', inr(total), `${good.length} receipt(s)`, 'rupee', 'ok')}${kpi('Cash', inr(cash.reduce((a, r) => a + r.amount, 0)), `${cash.length} receipt(s)`, 'rupee')}${kpi('Online', inr(online.reduce((a, r) => a + r.amount, 0)), `${online.length} payment(s)`, 'phone', 'info')}${kpi('Cancelled', cancelled.length, 'in this range', 'x', cancelled.length ? 'bad' : 'ok')}</div>
+  ${card(`${icon('rupee', 16)} Fee collection report (FCR)`, `<div class="table-wrap"><table class="table"><thead><tr><th>Mode</th><th class="num">Receipts</th><th class="num">Amount</th></tr></thead><tbody>${Object.entries(byMode).map(([m, v]) => `<tr><td>${esc(m)}</td><td class="num">${v.n}</td><td class="num">${inr(v.amt)}</td></tr>`).join('') || '<tr><td colspan="3" class="faint">No collections in this range</td></tr>'}<tr><td><b>Total</b></td><td class="num"><b>${good.length}</b></td><td class="num"><b>${inr(total)}</b></td></tr></tbody></table></div>`, `<button class="btn sm" data-act="rpCollect">${icon('download', 14)} Download (CSV)</button>`)}
+  <div class="grid g2">
+  ${card(`${icon('alert', 16)} Payment due report (${dueDemands.length})`, dueDemands.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Student</th><th class="hide-sm">Fee</th><th class="num">Overdue</th></tr></thead><tbody>${dueDemands.slice(0, 30).map(d => `<tr><td class="small"><b>${esc(student(d.sid)?.name ?? '')}</b><div class="tiny faint">${esc(student(d.sid)?.sec ?? '')} · due ${fdate(d.due)}</div></td><td class="small hide-sm">${esc(d.title)}</td><td class="num">${inr(d.amount)}</td></tr>`).join('')}</tbody></table></div>${dueDemands.length > 30 ? `<p class="tiny faint" style="margin:8px 0 0">Showing 30 of ${dueDemands.length} — download for all.</p>` : ''}` : empty('Nothing overdue', 'check'), `<button class="btn sm" data-act="rpDue">${icon('download', 14)} Download (CSV)</button>`)}
+  ${card(`${icon('x', 16)} Cancelled &amp; bounced receipts (${cancelled.length})`, cancelled.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Receipt</th><th>Student</th><th class="num">Amount</th></tr></thead><tbody>${cancelled.map(r => `<tr><td class="small">${esc(r.no)}<div class="tiny faint">${esc(r.status)} · ${fdate(r.date)}</div></td><td class="small">${esc(student(r.sid)?.name ?? '')}</td><td class="num">${inr(r.amount)}</td></tr>`).join('')}</tbody></table></div>` : empty('None cancelled', 'check'), `<button class="btn sm" data-act="rpCancel">${icon('download', 14)} Download (CSV)</button>`)}
+  </div>
+  ${card(`${icon('phone', 16)} Online payment report (${online.length})`, online.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Receipt</th><th>Student</th><th class="hide-sm">Mode</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>${online.map(r => `<tr><td class="small">${esc(r.no)}<div class="tiny faint">${fdate(r.date)}</div></td><td class="small">${esc(student(r.sid)?.name ?? '')}</td><td class="small hide-sm">${esc(r.mode)}</td><td class="num">${inr(r.amount)}</td><td>${r.settled ? chip('Settled', 'ok') : chip('Pending', 'warn')}</td></tr>`).join('')}</tbody></table></div>` : empty('No online payments in this range', 'phone'), `<button class="btn sm" data-act="rpOnline">${icon('download', 14)} Download (CSV)</button>`)}`;
+}
+function depositSlipModal() {
+    const [from, to] = rpRange();
+    const cash = rpReceipts().filter(r => valid(r) && (r.mode || 'Cash') === 'Cash');
+    const total = cash.reduce((a, r) => a + r.amount, 0);
+    const slipNo = `DEP/${to.replace(/-/g, '')}/${String(cash.length).padStart(3, '0')}`;
+    openModal(`${modalHead('Bank deposit slip', `${fdate(from)} – ${fdate(to)}`)}
+  <div class="receipt print-area">
+    <div class="row between wrap"><div><h3>${esc(SCHOOL.name)}</h3><div class="muted tiny">${esc(SCHOOL.city)}${SCHOOL.state ? ', ' + esc(SCHOOL.state) : ''}</div></div><div class="right"><b>${esc(slipNo)}</b><div class="muted tiny">${fdate(todayISO())}</div></div></div>
+    <hr style="border:0;border-top:1px solid #eee;margin:14px 0">
+    <div class="small muted" style="margin-bottom:8px">Cash collected ${fdate(from)} to ${fdate(to)}, to be deposited into the school bank account.</div>
+    <table class="table"><thead><tr><th>Receipt</th><th>Date</th><th>Student</th><th class="num">Amount</th></tr></thead><tbody>
+      ${cash.length ? cash.map(r => `<tr><td class="small">${esc(r.no)}</td><td class="small">${fdate(r.date)}</td><td class="small">${esc(student(r.sid)?.name ?? '')}</td><td class="num">${inr(r.amount)}</td></tr>`).join('') : '<tr><td colspan="4" class="faint">No cash receipts in this range</td></tr>'}
+      <tr><td colspan="3"><b>Total cash to deposit</b></td><td class="num"><b>${inr(total)}</b></td></tr></tbody></table>
+    <div class="row between" style="margin-top:24px"><div class="small">Deposited by ________________</div><div class="small">Bank stamp</div></div>
+    <p class="muted tiny" style="margin:12px 0 0">Computer-generated deposit slip. ${cash.length} receipt(s).</p>
+  </div>
+  <div class="modal-foot"><button class="btn" data-act="close">Close</button><button class="btn primary" data-act="print">${icon('print', 16)} Print</button></div>`, 'wide');
+}
+const rpCSV = (rows, name) => downloadCSV(name, [['Receipt', 'Date', 'Student', 'Class', 'Mode', 'Amount', 'Status'], ...rows.map(r => [r.no, r.date, student(r.sid)?.name ?? '', student(r.sid)?.sec ?? '', r.mode, r.amount, r.status ?? 'paid'])]);
 /** Waive a late fee or a line (from the fee counter). */
 export async function waiverPrompt(demandId) {
     const d = S.demands.find(x => x.id === demandId);
@@ -140,6 +183,13 @@ export async function waiverPrompt(demandId) {
 }
 export const finActions = {
     dbDate: (_d, el) => { ui.dbDate = el.value; rerender(); },
+    rpFrom: (_d, el) => { ui.rpFrom = el.value; rerender(); },
+    rpTo: (_d, el) => { ui.rpTo = el.value; rerender(); },
+    depositSlip: () => depositSlipModal(),
+    rpCollect: () => rpCSV(rpReceipts().filter(valid), 'fee-collection-report.csv'),
+    rpCancel: () => rpCSV(rpReceipts().filter(r => !valid(r)), 'cancelled-receipts.csv'),
+    rpOnline: () => rpCSV(rpReceipts().filter(r => valid(r) && r.online), 'online-payments.csv'),
+    rpDue: () => downloadCSV('payment-due-report.csv', [['Student', 'Class', 'Guardian', 'Phone', 'Fee', 'Due date', 'Amount'], ...S.demands.filter(d => d.status !== 'paid' && d.due < todayISO()).map(d => { const s = student(d.sid); return [s?.name ?? '', s?.sec ?? '', s?.guardian.name ?? '', s?.guardian.phone ?? '', d.title, d.due, d.amount]; })]),
     dbClose: (fd) => done(FN.closeDay(fd.date, Number(fd.counted), fd.note)),
     dbReopen: async (d) => { const r = await ask(`Reopen ${d.d}?`, 'Counter collections are allowed again until it is closed again.', { ok: 'Reopen', input: 'Reason', required: true }); if (typeof r === 'string')
         done(FN.reopenDay(d.d || '', r)); },

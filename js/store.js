@@ -1588,6 +1588,28 @@ export const A = {
         commit();
         return { ...res, roleId: rid };
     },
+    /** Record a student's re-enrolment intent for next year (retention funnel). */
+    setRetention(sid, intent, reason) {
+        const s = S.students.find(x => x.id === sid && !x.left);
+        if (!s)
+            return { error: 'Student not found.' };
+        if (!['continuing', 'leaving', 'undecided'].includes(intent))
+            return { error: 'Choose an intent.' };
+        s.retention = { intent: intent, reason: (reason || '').trim() || undefined, by: actorName(), at: Date.now() };
+        const ev = emit('RetentionUpdated', `${s.name}: ${intent}${reason?.trim() ? ` — ${reason.trim()}` : ''}`, ['Recorded for the re-enrolment report']);
+        commit();
+        return { ev };
+    },
+    /** Confirm the child's name and date of birth are correct before the graduation certificate is issued. */
+    confirmGraduation(sid) {
+        const s = S.students.find(x => x.id === sid && !x.left);
+        if (!s)
+            return { error: 'Student not found.' };
+        s.gradConfirmed = { by: actorName(), at: Date.now() };
+        const ev = emit('GraduationConfirmed', `${s.name}: name & date of birth confirmed`, ['Cleared for the graduation certificate']);
+        commit();
+        return { ev };
+    },
     addClass(i) {
         const std = i.stdId ? STANDARD_CLASSES.find(c => c.id === i.stdId) : undefined;
         if (std && S.classes.some(c => c.id === std.id))

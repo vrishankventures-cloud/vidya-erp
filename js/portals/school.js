@@ -9,7 +9,7 @@ else
     toastEvent(r.ev); };
 import { concessionsTab, feeActions } from './feeui.js';
 import { F } from '../fees.js';
-import { dayBookTab, ledgerTab, collectionsTab, finActions } from './finui.js';
+import { dayBookTab, ledgerTab, collectionsTab, reportsTab, finActions } from './finui.js';
 import { approvalsInbox, approvalActions, decideRef } from './approvals.js';
 import { myQueue } from '../workflow.js';
 import { schoolComms, comActions } from './comui.js';
@@ -322,7 +322,9 @@ function fees() {
         body = collectionsTab();
     if (t === 'receipts')
         body = card(`${icon('file', 18)} Receipts`, receiptsTable(S.receipts.slice().sort((a, b) => b.at - a.at).slice(0, 40)));
-    return `${pageHead('Fees & finance', `Collected ${inrK(f.collected)} of ${inrK(f.demand)} due to date (AY ${AY})`, tabs('feeTab', [['counter', 'Counter'], ['daybook', 'Day book'], ['defaulters', 'Defaulters'], ['receipts', 'Receipts'], ['collections', 'Collections'], ['accounts', 'Accounts'], ['concessions', `Concessions & instalments${S.fees?.concessions.some(c => c.status === 'requested') ? ` (${S.fees.concessions.filter(c => c.status === 'requested').length})` : ''}`]], t))}
+    if (t === 'reports')
+        body = reportsTab();
+    return `${pageHead('Fees & finance', `Collected ${inrK(f.collected)} of ${inrK(f.demand)} due to date (AY ${AY})`, tabs('feeTab', [['counter', 'Counter'], ['daybook', 'Day book'], ['defaulters', 'Defaulters'], ['receipts', 'Receipts'], ['reports', 'Reports'], ['collections', 'Collections'], ['accounts', 'Accounts'], ['concessions', `Concessions & instalments${S.fees?.concessions.some(c => c.status === 'requested') ? ` (${S.fees.concessions.filter(c => c.status === 'requested').length})` : ''}`]], t))}
   <div class="grid g4">${kpi('Collected today', inr(f.todayAmt), `${S.receipts.filter(r => r.date === today()).length} receipt(s)`, 'rupee', 'ok')}${kpi('Collection rate', f.pct + '%', 'Against demand due to date', 'chart')}${kpi('Overdue', inrK(f.overdueAmt), `${f.defaulters.length} students`, 'alert', 'bad')}${kpi('Online share', Math.round(S.receipts.filter(r => r.mode !== 'Cash').length / S.receipts.length * 100) + '%', 'UPI, cards, net banking', 'phone', 'info')}</div>
   ${body}`;
 }
