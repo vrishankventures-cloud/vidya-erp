@@ -1,4 +1,4 @@
-import { S, AY, uid, emit, notify, commit, todayISO, addDays, classOfSection, onSchoolLoad, rupee, actorName, feeHooks, must, approvals } from './store.js';
+import { S, AY, uid, emit, notify, commit, todayISO, addDays, classOfSection, SECTIONS, studentsOf, onSchoolLoad, rupee, actorName, feeHooks, must, approvals } from './store.js';
 const DEFAULT_INSTALMENTS = [
     { id: 'q1', name: 'Q1', due: '2026-04-10' }, { id: 'q2', name: 'Q2', due: '2026-07-10' },
     { id: 'q3', name: 'Q3', due: '2026-10-10' }, { id: 'q4', name: 'Q4', due: '2027-01-10' },
@@ -142,6 +142,62 @@ export function yearPlan(classId, opts) {
             rows.forEach(r => r.lines.push({ head: h.name, amount: amt }));
     }
     return [atJoin, ...rows].filter(r => r.lines.length).map(r => ({ inst: r.inst, lines: r.lines, total: r.lines.reduce((a, l) => a + l.amount, 0) }));
+}
+/**
+ * A fee quote for a hypothetical admission: what a new student in `classId` joining on
+ * `joinDate` would pay for the rest of the year, with mid-year pro-rata (the join rule)
+ * and an optional concession applied. Pure — it never touches saved data.
+ */
+export function feeQuote(classId, opts) {
+    const f = S.fees;
+    if (!f || !classId)
+        return { rows: [], gross: 0, saved: 0, total: 0 };
+    const s = { route: opts.transport ? 'R' : null };
+    const insts = sortedInst();
+    const join = opts.joinDate || todayISO();
+    const future = insts.filter(i => i.due >= join);
+    const running = [...insts].reverse().find(i => i.due < join);
+    const rule = opts.concessionId ? f.rules.find(r => r.id === opts.concessionId && r.active) : undefined;
+    const off = (h, amt) => rule && rule.heads.includes(h.id) ? Math.min(amt, rule.amount ? rule.amount : Math.round(amt * rule.pct / 100)) : 0;
+    const bucket = new Map();
+    const add = (key, label, due, h, gross) => {
+        let b = bucket.get(key);
+        if (!b) {
+            b = { label, due, lines: [] };
+            bucket.set(key, b);
+        }
+        const o = off(h, gross);
+        b.lines.push({ head: h.name, gross, off: o, net: gross - o });
+    };
+    for (const h of f.heads) {
+        if (!applies(h, s, true))
+            continue;
+        const amt = headAmount(h, classId);
+        if (amt <= 0)
+            continue;
+        if (h.freq === 'one-time') {
+            add('_join', 'At joining', undefined, h, amt);
+            continue;
+        }
+        if (h.freq === 'annual') {
+            const bill = insts.find(i => i.id === h.billIn) ?? insts[0];
+            if (bill && bill.due >= join)
+                add(bill.id, bill.name, bill.due, h, amt);
+            else
+                add('_join', 'At joining', undefined, h, amt);
+            continue;
+        }
+        if (running && f.joinRule !== 'remaining') {
+            const half = f.joinRule === 'half-current';
+            add(running.id, `${running.name}${half ? ' (half, mid-term)' : ''}`, running.due, h, half ? Math.round(amt / 2) : amt);
+        }
+        future.forEach(i => add(i.id, i.name, i.due, h, amt));
+    }
+    const rows = [...bucket.values()].map(b => ({ label: b.label, due: b.due, lines: b.lines, total: b.lines.reduce((a, l) => a + l.net, 0) }))
+        .sort((a, b) => (a.due ? 1 : 0) - (b.due ? 1 : 0) || (a.due ?? '').localeCompare(b.due ?? ''));
+    const gross = rows.reduce((a, r) => a + r.lines.reduce((x, l) => x + l.gross, 0), 0);
+    const total = rows.reduce((a, r) => a + r.total, 0);
+    return { rows, gross, saved: gross - total, total, concession: rule?.name };
 }
 /** A student's actual fees grouped by instalment, in order, with what is paid. */
 export function studentPlan(sid) {
@@ -430,6 +486,35 @@ const F_REST = {
         const ev = emit(ok ? 'ConcessionApproved' : 'ConcessionRejected', `${r.name} ${r.pct}% · ${s.name}`, ok ? [`Unpaid fees reduced by ${rupee(c.saved ?? 0)}`, 'Future instalments are raised with the concession', 'Paid receipts are unchanged', 'Parent notified'] : ['Parent notified']);
         commit();
         return { ev };
+    },
+    /** Move a student to another programme/class mid-year and re-price their unpaid tuition to the new class, reporting the fee difference. */
+    changeProgramme(sid, newSec, reason) {
+        const s = S.students.find(x => x.id === sid && !x.left);
+        if (!s)
+            return { error: 'Student not found.' };
+        if (!SECTIONS.includes(newSec))
+            return { error: 'Choose a class and section to move to.' };
+        if (s.sec === newSec)
+            return { error: 'The student is already in that class and section.' };
+        const oldSec = s.sec;
+        const oldCls = classOfSection(oldSec);
+        const newCls = classOfSection(newSec);
+        if (!newCls)
+            return { error: 'That class is not set up.' };
+        const tuition = FS().heads.find(h => h.id === 'fh_tuition' || h.name === 'Tuition fee');
+        const newAmt = tuition ? headAmount(tuition, newCls.id) : 0;
+        const before = S.demands.filter(d => d.sid === sid && d.status !== 'paid').reduce((a, d) => a + d.amount, 0);
+        s.sec = newSec;
+        s.roll = studentsOf(newSec).filter(x => x.id !== sid).reduce((m, x) => Math.max(m, x.roll), 0) + 1;
+        S.demands.filter(d => d.sid === sid && d.status !== 'paid' && (d.headId === 'fh_tuition' || d.head === 'Tuition fee')).forEach(d => { d.gross = newAmt; });
+        reprice(sid);
+        const after = S.demands.filter(d => d.sid === sid && d.status !== 'paid').reduce((a, d) => a + d.amount, 0);
+        const diff = after - before;
+        const diffText = diff ? `${diff > 0 ? '+' : '−'}${rupee(Math.abs(diff))}` : '';
+        notify(s.parentId, 'Programme changed', `${s.name} moved to ${newCls.name}.${diff ? ` Unpaid fees ${diff > 0 ? 'increase' : 'decrease'} by ${rupee(Math.abs(diff))}.` : ' No change to unpaid fees.'}`, 'rupee', 'parent/fees');
+        const ev = emit('ProgrammeChanged', `${s.name}: ${oldCls?.name ?? oldSec} → ${newCls.name}`, [reason?.trim() ? `Reason: ${reason.trim()}` : 'Mid-year programme change', diff ? `Fee difference on unpaid instalments: ${diffText}` : 'No fee difference', `New roll no. ${s.roll} in ${newCls.name}`, 'Parent notified']);
+        commit();
+        return { ev, diff };
     },
     revokeConcession(id) {
         const f = FS();

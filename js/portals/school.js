@@ -8,6 +8,7 @@ const done2 = (r) => { if (r.error)
 else
     toastEvent(r.ev); };
 import { concessionsTab, feeActions } from './feeui.js';
+import { F } from '../fees.js';
 import { dayBookTab, ledgerTab, collectionsTab, finActions } from './finui.js';
 import { approvalsInbox, approvalActions, decideRef } from './approvals.js';
 import { myQueue } from '../workflow.js';
@@ -142,7 +143,7 @@ function profileModal(id) {
     <div><h4 class="small muted" style="margin-bottom:8px">IDENTITY</h4><dl class="kv"><dt>Date of birth</dt><dd>${s.dob ? fdateY(s.dob) : '—'}</dd><dt>Gender</dt><dd>${s.gender === 'F' ? 'Female' : 'Male'}</dd><dt>APAAR ID</dt><dd class="mono">${s.apaar ? s.apaar.replace(/(\d{4})(\d{4})(\d{4})/, '$1 $2 $3') : '—'}</dd><dt>PEN</dt><dd class="mono">${esc(s.pen || '—')}</dd><dt>Aadhaar</dt><dd class="mono">${esc(s.aadhaar || '—')} ${icon('lock', 12)}</dd><dt>Mother tongue</dt><dd>${esc(s.tongue)}</dd><dt>Blood group</dt><dd>${esc(s.blood)}</dd></dl></div>
     <div><h4 class="small muted" style="margin-bottom:8px">FAMILY & SERVICES</h4><dl class="kv"><dt>${esc(s.guardian.relation)}</dt><dd>${esc(s.guardian.name)}</dd><dt>Mobile</dt><dd>${esc(s.guardian.phone)}</dd><dt>Mother</dt><dd>${esc(s.mother || '—')}</dd><dt>Address</dt><dd>${s.address ? esc([s.address.line, s.address.area, s.address.city, s.address.state].filter(Boolean).join(', ') + (s.address.pin ? ' – ' + s.address.pin : '')) : '—'}</dd><dt>Transport</dt><dd>${route ? esc(route.id + ' · ' + route.name) : 'Own'}</dd><dt>Library</dt><dd>${loans.length} book(s) out</dd><dt>Medical</dt><dd>${s.medical ? esc(s.medical) : 'None declared'}</dd></dl></div>
   </div>
-  <div class="modal-foot"><button class="btn" data-act="close">Close</button><button class="btn" data-act="idCard" data-kind="student" data-id="${id}">${icon('file', 16)} ID card</button>${can('fees', 'view') ? `<button class="btn" data-act="fsBreakup" data-id="${id}">${icon('file', 16)} Fee breakup</button>` : ''}<a class="btn" href="#/school/fees" data-act="counterFor" data-id="${id}">${icon('rupee', 16)} Collect fee</a></div>`.replace('<div class="modal-foot">', `${electivesBlock(id)}${recordBlock(id)}<div class="modal-foot">`), 'wide');
+  <div class="modal-foot"><button class="btn" data-act="close">Close</button><button class="btn" data-act="idCard" data-kind="student" data-id="${id}">${icon('file', 16)} ID card</button>${can('fees', 'view') ? `<button class="btn" data-act="fsBreakup" data-id="${id}">${icon('file', 16)} Fee breakup</button>` : ''}${can('admissions', 'edit') ? `<button class="btn" data-act="progChange" data-id="${id}">${icon('refresh', 16)} Change programme</button>` : ''}<a class="btn" href="#/school/fees" data-act="counterFor" data-id="${id}">${icon('rupee', 16)} Collect fee</a></div>`.replace('<div class="modal-foot">', `${electivesBlock(id)}${recordBlock(id)}<div class="modal-foot">`), 'wide');
 }
 // ---------- attendance ----------
 function attendance() {
@@ -402,6 +403,18 @@ const portal = {
         reg: d => decideRef(d.id, d.ok === '1'),
         receipt: d => receiptModal(S.receipts.find(r => r.id === d.id)),
         profile: d => profileModal(d.id),
+        progChange: d => {
+            const s = student(d.id);
+            if (!s)
+                return;
+            openModal(`${modalHead('Change programme', `${esc(s.name)} · now in Class ${esc(s.sec)}`)}<form class="stack" data-form="progChangeSave"><input type="hidden" name="sid" value="${d.id}">
+      <p class="small muted" style="margin:0">Move the student to another programme or section. Their unpaid tuition instalments are re-priced to the new class and the fee difference is shown; paid receipts are never changed.</p>
+      <label class="field">Move to<select class="input" name="sec" required>${SECTIONS.filter(x => x !== s.sec).map(x => `<option value="${x}">Class ${esc(x)}</option>`).join('')}</select></label>
+      <label class="field">Reason<input class="input" name="reason" maxlength="120" placeholder="e.g. Moving up to Euro Senior mid-year"></label>
+      <div class="modal-foot"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary">${icon('refresh', 16)} Change programme</button></div></form>`);
+        },
+        progChangeSave: fd => { const r = F.changeProgramme(fd.sid, fd.sec, fd.reason || ''); if (r.error)
+            return toast(esc(r.error), 'bad', 6000); closeModal(); toastEvent(r.ev); rerender(); },
         counterFor: d => { closeModal(); ui.counterSid = d.id; ui.feeTab = 'counter'; location.hash = '#/school/fees'; rerender(); },
         stuSec: (d, el) => { ui.stuSec = el.value; rerender(); },
         filterRows: (d, el) => { const q = el.value.trim().toLowerCase(); document.querySelectorAll(`#${d.target} tr`).forEach(tr => { tr.style.display = !q || tr.dataset.q?.includes(q) ? '' : 'none'; }); },
@@ -468,6 +481,7 @@ const portal = {
         dbClose: ['fees', 'create'], dbReopen: ['fees', 'approve'], rcCancel: ['fees', 'edit'], rcBounce: ['fees', 'edit'], rcDecide: ['fees', 'approve'], lgNew: ['fees', 'create'], lgSave: ['fees', 'create'], lgDecide: ['fees', 'approve'], lgReverse: ['fees', 'approve'], lgAcct: ['fees', 'edit'], lgExport: ['fees', 'export'], stFile: ['fees', 'edit'], stClear: ['fees', 'edit'], wvDecide: ['fees', 'approve'], wvAsk: ['fees', 'edit'], holdLift: ['fees', 'approve'], rteFile: ['fees', 'create'], rteRecv: ['fees', 'edit'],
         fsConcReq: ['fees', 'create'], fsRaise: ['fees', 'create'], fsDecide: ['fees', 'approve'], fsRevoke: ['fees', 'approve'], fsBreakup: ['fees', 'view'],
         stuEnrol: ['admissions', 'create'], stuEnrolSave: ['admissions', 'create'], impRun: ['admissions', 'create'], impFile: ['admissions', 'create'],
+        progChange: ['admissions', 'edit'], progChangeSave: ['admissions', 'edit'],
         newEnq: ['admissions', 'create'], addEnq: ['admissions', 'create'], enq: ['admissions', 'edit'], admit: ['admissions', 'edit'], ...admPerms, ...packPerms, ...promoPerms, ...examPerms,
         unlock: ['exams', 'approve'], doUnlock: ['exams', 'approve'],
         runPay: ['hrms', 'create'], lockPay: ['hrms', 'approve'], pyReview: ['hrms', 'edit'], pyLoan: ['hrms', 'approve'], pyClaim: ['hrms', 'approve'], pySettle: ['hrms', 'approve'], slip: ['hrms', 'view'], bankFile: ['hrms', 'export'],

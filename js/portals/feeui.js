@@ -1,7 +1,7 @@
-import { S, can, student, studentsOf, enrolledSections, todayISO, classOfSection } from '../store.js';
+import { S, SCHOOL, can, student, studentsOf, enrolledSections, todayISO, classOfSection } from '../store.js';
 import { FN } from '../finance.js';
 import { decideRef } from './approvals.js';
-import { F, FREQ_LABEL, APPLIES_LABEL, JOIN_LABEL, headAmount, yearPlan, studentPlan, ruleName } from '../fees.js';
+import { F, FREQ_LABEL, APPLIES_LABEL, JOIN_LABEL, headAmount, yearPlan, studentPlan, ruleName, feeQuote } from '../fees.js';
 import { ui, icon, esc, inr, fdate, ago, chip, card, pageHead, tabs, empty, toast, toastEvent, rerender, openModal, closeModal, modalHead, toggle, avatar } from '../ui.js';
 const done = (r, ok) => { if (r.error)
     toast(esc(r.error), 'bad', 6000);
@@ -27,7 +27,7 @@ const per = (h) => h.freq === 'instalment' ? ' each instalment' : h.freq === 'an
 export function feeStructureView() {
     const t = ui.fsTab || 'heads';
     const f = fs();
-    const head = pageHead('Fee structure', 'What each class pays, when it is due, and who gets a concession. Changes apply to fees raised from now on; fees already raised are not changed.', tabs('fsTab', [['heads', `Fee heads (${f.heads.filter(h => h.active).length})`], ['schedule', `Instalments (${f.instalments.length})`], ['concessions', 'Concessions'], ['rules', 'Caps & rules'], ['preview', 'Year preview']], t));
+    const head = pageHead('Fee structure', 'What each class pays, when it is due, and who gets a concession. Changes apply to fees raised from now on; fees already raised are not changed.', tabs('fsTab', [['heads', `Fee heads (${f.heads.filter(h => h.active).length})`], ['schedule', `Instalments (${f.instalments.length})`], ['concessions', 'Concessions'], ['rules', 'Caps & rules'], ['preview', 'Year preview'], ['calc', 'Fee calculator']], t));
     if (t === 'schedule')
         return head + scheduleTab();
     if (t === 'concessions')
@@ -36,6 +36,8 @@ export function feeStructureView() {
         return head + previewTab();
     if (t === 'rules')
         return head + rulesPolicyTab();
+    if (t === 'calc')
+        return head + calcTab();
     return `${head}${card(`${icon('rupee', 16)} Fee heads`, `<div class="table-wrap"><table class="table"><thead><tr><th>Fee head</th><th>Charged</th><th class="hide-sm">Who pays</th><th>Amount</th><th>On</th><th></th></tr></thead><tbody>
     ${f.heads.map(h => `<tr><td><b>${esc(h.name)}</b><div class="row wrap" style="gap:4px;margin-top:2px">${h.lateFee ? chip('Late fee', 'warn') : ''}${h.refundable ? chip('Refundable', 'info') : ''}${h.system ? chip('Built in') : ''}</div></td>
       <td class="small">${FREQ_LABEL[h.freq]}${h.freq === 'annual' ? `<div class="tiny faint">billed with ${esc(f.instalments.find(i => i.id === h.billIn)?.name ?? f.instalments[0]?.name ?? '—')}</div>` : ''}</td>
@@ -164,6 +166,34 @@ function previewTab() {
       <tr><td colspan="2"><b>Total for the year</b></td><td class="num"><b>${inr(total)}</b></td></tr></tbody></table></div>
       <p class="tiny faint" style="margin:8px 0 0">Before concessions and late fees. A student joining mid-year pays less: ${esc(JOIN_LABEL[fs().joinRule].toLowerCase())}.</p>` : empty('Nothing is charged for this class yet', 'rupee')}`);
 }
+/** Fee calculator: a pro-rated quote for a new admission by programme, admission date and concession. */
+function calcTab() {
+    const cls = classesInOrder();
+    const cid = ui.calcClass || cls[0]?.id || '';
+    const join = ui.calcDate || todayISO();
+    const bus = !!ui.calcBus;
+    const concId = ui.calcConc || '';
+    const rules = fs().rules.filter(r => r.active);
+    const q = feeQuote(cid, { joinDate: join, transport: bus, concessionId: concId || undefined });
+    const cname = cls.find(c => c.id === cid)?.name ?? '';
+    return card(`${icon('rupee', 16)} Fee calculator`, `
+    <p class="small muted" style="margin:0 0 14px">A quote for a new admission. Pick the programme, the admission date and any concession — mid-year admissions are pro-rated automatically (${esc(JOIN_LABEL[fs().joinRule].toLowerCase())}).</p>
+    <div class="form-grid" style="margin-bottom:14px">
+      <label class="field">Programme / class<select class="input" data-change="calcSet" data-k="calcClass">${cls.map(c => `<option value="${c.id}" ${c.id === cid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+      <label class="field">Admission date<input class="input" type="date" data-change="calcSet" data-k="calcDate" value="${esc(join)}"></label>
+      <label class="field">Concession<select class="input" data-change="calcSet" data-k="calcConc"><option value="">None</option>${rules.map(r => `<option value="${r.id}" ${r.id === concId ? 'selected' : ''}>${esc(r.name)} — ${r.amount ? inr(r.amount) : r.pct + '%'}</option>`).join('')}</select></label>
+      <label class="check-row" style="align-self:end">${toggle(bus, 'data-change="calcSet" data-k="calcBus"')} Uses the school bus</label>
+    </div>
+    ${q.rows.length ? `<div class="print-area"><div style="margin-bottom:8px"><b>${esc(SCHOOL.name)}</b> · fee quote — ${esc(cname)}, admission ${fdate(join)}${bus ? ' · with bus' : ''}</div>
+      <div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Fee heads</th><th class="num">Amount</th></tr></thead><tbody>
+      ${q.rows.map(r => `<tr><td class="small"><b>${esc(r.label)}</b>${r.due ? `<div class="tiny faint">due ${fdate(r.due)}</div>` : ''}</td>
+        <td class="small">${r.lines.map(l => `${esc(l.head)} ${inr(l.net)}${l.off ? ` <span class="tiny faint">(−${inr(l.off)})</span>` : ''}`).join(' · ')}</td>
+        <td class="num"><b>${inr(r.total)}</b></td></tr>`).join('')}
+      <tr><td colspan="2"><b>Total payable for the year</b>${q.saved ? `<div class="tiny faint">${inr(q.gross)} before ${esc(q.concession || 'concession')} · ${inr(q.saved)} off</div>` : ''}</td><td class="num"><b>${inr(q.total)}</b></td></tr>
+      </tbody></table></div><p class="tiny faint" style="margin:8px 0 0">Indicative quote before late fees. Issued ${fdate(todayISO())}.</p></div>
+      <div class="row" style="margin-top:12px"><button class="btn sm" data-act="print">${icon('print', 16)} Print / share quote</button></div>`
+        : empty('Nothing is charged for this programme yet', 'rupee')}`);
+}
 // ---------- per-student breakup ----------
 export function feeBreakup(sid) {
     const plan = studentPlan(sid);
@@ -237,6 +267,8 @@ export const feeActions = {
     fsRule: (d) => ruleModal(d.id || undefined),
     fsRuleSave: (fd) => done(F.saveConcessionRule({ id: fd.id || undefined, name: fd.name, pct: Number(fd.pct), amount: Number(fd.amount) || undefined, heads: [].concat(fd.heads || []), proof: fd.proof, active: fd.active === '1' }), closeModal),
     fsPrev: (d, el) => { if (d.k)
+        ui[d.k] = el instanceof HTMLInputElement && el.type === 'checkbox' ? el.checked : el.value; rerender(); },
+    calcSet: (d, el) => { if (d.k)
         ui[d.k] = el instanceof HTMLInputElement && el.type === 'checkbox' ? el.checked : el.value; rerender(); },
     fsConcReq: (fd, f) => { if (!fd.sid)
         return toast('Choose a student.', 'bad'); done(F.requestConcession(fd.sid, fd.ruleId, fd.note || '', fd.from || undefined, fd.to || undefined), () => f.reset()); },
